@@ -1900,11 +1900,38 @@ body.theme-light .canvas-pill-btn {
 #svgPreviewContainer #axes {
     cursor: grab;
 }
-#svgPreviewContainer #axes .triad-label {
+#svgPreviewContainer #axes .triad-label,
+#svgPreviewContainer .fig-drag-label {
     cursor: move;
 }
-#svgPreviewContainer #axes.is-dragging {
+#svgPreviewContainer #axes.is-dragging,
+#svgPreviewContainer .fig-drag-label.is-dragging {
     cursor: grabbing;
+}
+.fig-stage-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.fig-reset-labels-hint {
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+.fig-reset-labels-btn {
+    padding: 3px 9px;
+    border-radius: 6px;
+    border: 1px solid rgba(59, 130, 246, 0.55);
+    background: rgba(59, 130, 246, 0.16);
+    color: #93c5fd;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+}
+.fig-reset-labels-btn:hover {
+    background: rgba(59, 130, 246, 0.28);
+    border-color: rgba(59, 130, 246, 0.85);
 }
 .fig-inline-label {
     font-size: 11.5px;

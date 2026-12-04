@@ -977,10 +977,14 @@
                 <div class="fig-stage">
                     <div class="fig-stage-bar">
                         <span class="fig-stage-meta" id="figStageMeta">65 × 28 mm</span>
-                        <div class="fig-bg-switch" id="figPreviewBgSwitch" role="group" aria-label="Vorschau-Hintergrund">
-                            <button type="button" class="fig-bg-btn active" data-pbg="white" title="Weißes Papier">Weiß</button>
-                            <button type="button" class="fig-bg-btn" data-pbg="checker" title="Transparenz-Raster">Raster</button>
-                            <button type="button" class="fig-bg-btn" data-pbg="dark" title="Dunkle Folie">Dunkel</button>
+                        <div class="fig-stage-actions">
+                            <span class="fig-reset-labels-hint" id="figResetLabelsHint" hidden>Rechtsklick: einzeln</span>
+                            <button type="button" class="fig-reset-labels-btn" id="btnFigResetLabels" title="Alle verschobenen Texte zurücksetzen (einzelner Text: Rechtsklick)" hidden>↺ Texte Reset</button>
+                            <div class="fig-bg-switch" id="figPreviewBgSwitch" role="group" aria-label="Vorschau-Hintergrund">
+                                <button type="button" class="fig-bg-btn active" data-pbg="white" title="Weißes Papier">Weiß</button>
+                                <button type="button" class="fig-bg-btn" data-pbg="checker" title="Transparenz-Raster">Raster</button>
+                                <button type="button" class="fig-bg-btn" data-pbg="dark" title="Dunkle Folie">Dunkel</button>
+                            </div>
                         </div>
                     </div>
                     <div id="svgPreviewContainer" class="svg-preview-box fig-preview-stage" data-pbg="white"></div>

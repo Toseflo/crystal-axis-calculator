@@ -172,6 +172,7 @@ export const DEFAULT_FIGURE_OPTIONS = {
     axesX: null, // custom triad origin x in SVG pt (when axesPos === 'custom')
     axesY: null, // custom triad origin y in SVG pt (when axesPos === 'custom')
     axesLabelOffsets: null, // optional per-axis label offsets { [idx]: [dx, dy] } in triad-local units
+    labelOffsets: null, // optional per-label offsets { [key]: [dx, dy] } in SVG pt for B, k, m, angles, panel
     showCAxis: true,
     showMoment: false,
     latex: false,
@@ -653,9 +654,10 @@ export function generateFigureSVG(state, options = {}, styleIn = null) {
         // the spot at an arrow tip is kept for that arrow's name
         const tips = labelReqs.filter((q) => q.cands[0]?.tip).map((q) => ({ q, box: grow(labelBox(q.cands[0], q.w), m) }));
         const names = []; // placed arrow names: a value right beside one reads as part of it
+        const customLblOff = o.labelOffsets && typeof o.labelOffsets === 'object' ? o.labelOffsets : null;
         labelReqs
             .sort((a, b) => a.prio - b.prio)
-            .forEach((q) => {
+            .forEach((q, idx) => {
                 let best = null;
                 let bestCost = Infinity;
                 q.cands.forEach((c, i) => {
@@ -683,22 +685,28 @@ export function generateFigureSVG(state, options = {}, styleIn = null) {
                         best.leader = c.leader ? c.from || q.arcOf.anchor : null;
                     }
                 });
-                placed.push(best);
-                if (q.cands[0]?.tip) names.push(best);
+                const lblKey = `lbl-${idx}`;
+                const off = Array.isArray(customLblOff?.[lblKey]) ? customLblOff[lblKey] : [0, 0];
+                const dx = Number.isFinite(Number(off[0])) ? Number(off[0]) : 0;
+                const dy = Number.isFinite(Number(off[1])) ? Number(off[1]) : 0;
+                const finalBest = dx || dy ? { ...best, l: best.l + dx, r: best.r + dx, t: best.t + dy, b: best.b + dy } : best;
+                placed.push(finalBest);
+                if (q.cands[0]?.tip) names.push(finalBest);
                 // a value set off from its arc gets a thin line to it
                 if (best.leader) {
                     const [ax, ay] = best.leader;
-                    const [bx, by] = nearestInBox(best.leader, grow(best, fs * 0.12));
+                    const [bx, by] = nearestInBox(best.leader, grow(finalBest, fs * 0.12));
                     const d = Math.hypot(bx - ax, by - ay) || 1;
                     const s = [ax + ((bx - ax) / d) * fs * 0.15, ay + ((by - ay) / d) * fs * 0.15];
                     addLine([s, [bx, by]], W_GUIDE);
                     layers.arcs.push(`<path d="M${n2(s[0])},${n2(s[1])}L${n2(bx)},${n2(by)}" stroke="${q.color === C.text ? C.angle : q.color}" stroke-width="${n2(L.guide * 0.7)}" fill="none"/>`);
                 }
-                layers.labels.push(
+                const lblSvg =
                     typeof q.content === 'function'
                         ? q.content(best.l, best.y)
-                        : `<text x="${n2(best.x)}" y="${n2(best.y)}" text-anchor="${best.anchor}" fill="${q.color}" font-size="${fs}">${q.content}</text>`
-                );
+                        : `<text x="${n2(best.x)}" y="${n2(best.y)}" text-anchor="${best.anchor}" fill="${q.color}" font-size="${fs}">${q.content}</text>`;
+                const trAttr = dx || dy ? ` transform="translate(${n2(dx)},${n2(dy)})"` : '';
+                layers.labels.push(`<g class="fig-drag-label" data-label-key="${lblKey}" data-dx="${n2(dx)}" data-dy="${n2(dy)}"${trAttr}>${lblSvg}</g>`);
             });
         return placed;
     };
@@ -1511,7 +1519,19 @@ export function generateFigureSVG(state, options = {}, styleIn = null) {
             frame.t -= fs * 1.2;
             b = at(frame.t);
         }
-        layers.labels.push(`<text x="${n2(b.l)}" y="${n2(b.t + fs * 0.76)}" fill="${C.text}" font-size="${fs}" font-weight="bold">${esc(panel)}</text>`);
+        const pOff = Array.isArray(o.labelOffsets?.panel) ? o.labelOffsets.panel : [0, 0];
+        const pdx = Number.isFinite(Number(pOff[0])) ? Number(pOff[0]) : 0;
+        const pdy = Number.isFinite(Number(pOff[1])) ? Number(pOff[1]) : 0;
+        if (pdx || pdy) {
+            frame.l = Math.min(frame.l, b.l + pdx - fs * 0.3);
+            frame.r = Math.max(frame.r, b.r + pdx + fs * 0.3);
+            frame.t = Math.min(frame.t, b.t + pdy - fs * 0.3);
+            frame.b = Math.max(frame.b, b.b + pdy + fs * 0.3);
+        }
+        const pTr = pdx || pdy ? ` transform="translate(${n2(pdx)},${n2(pdy)})"` : '';
+        layers.labels.push(
+            `<g class="fig-drag-label" data-label-key="panel" data-dx="${n2(pdx)}" data-dy="${n2(pdy)}"${pTr}><text x="${n2(b.l)}" y="${n2(b.t + fs * 0.76)}" fill="${C.text}" font-size="${fs}" font-weight="bold">${esc(panel)}</text></g>`
+        );
     }
     const W = n2(frame.r - frame.l);
     const H = n2(frame.b - frame.t);

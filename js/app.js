@@ -1905,6 +1905,15 @@ function syncFigureControls() {
                   : 'Im Bild frei ziehbar';
     }
 
+    // Show "Texte Auto" reset button whenever any label (B, k, angles, panel, or crystal axes) was dragged
+    const hasManualLabels =
+        (figure.options.labelOffsets && Object.keys(figure.options.labelOffsets).length > 0) ||
+        (figure.options.axesLabelOffsets && Object.keys(figure.options.axesLabelOffsets).length > 0);
+    const resetLabelsBtn = document.getElementById('btnFigResetLabels');
+    if (resetLabelsBtn) resetLabelsBtn.hidden = !hasManualLabels;
+    const resetLabelsHint = document.getElementById('figResetLabelsHint');
+    if (resetLabelsHint) resetLabelsHint.hidden = !hasManualLabels;
+
     // Sync panel quick chips
     const curPanel = String(figure.options.panel || '').trim();
     document.querySelectorAll('#figPanelChips .fig-pill').forEach((b) => b.classList.toggle('active', b.dataset.panel === curPanel));
@@ -2059,7 +2068,19 @@ function bindFigureControls() {
         });
     }
 
-    // Free drag-and-drop of the coordinate triad (and individual axis labels) inside the live SVG preview
+    // Reset all manually dragged text labels back to automatic placement
+    const resetLabelsBtn = document.getElementById('btnFigResetLabels');
+    if (resetLabelsBtn) {
+        resetLabelsBtn.addEventListener('click', () => {
+            figure.options.labelOffsets = null;
+            figure.options.axesLabelOffsets = null;
+            syncFigureControls();
+            saveFigureSettings();
+            refreshSvgPreview();
+        });
+    }
+
+    // Free drag-and-drop of any text label (B, k, m, angles, panel, crystal axes) and the coordinate triad
     const previewBox = document.getElementById('svgPreviewContainer');
     if (previewBox) {
         let drag = null;
@@ -2074,9 +2095,34 @@ function bindFigureControls() {
             return [out.x, out.y];
         };
         previewBox.addEventListener('pointerdown', (e) => {
-            const axesLayer = e.target.closest('#axes');
             const svg = previewBox.querySelector('svg');
-            if (!axesLayer || !svg) return;
+            if (!svg) return;
+            const figLabelG = e.target.closest('.fig-drag-label');
+            if (figLabelG && figLabelG.dataset.labelKey != null) {
+                e.preventDefault();
+                const [px, py] = svgPt(svg, e.clientX, e.clientY);
+                const origDx = Number(figLabelG.dataset.dx) || 0;
+                const origDy = Number(figLabelG.dataset.dy) || 0;
+                drag = {
+                    mode: 'fig-label',
+                    svg,
+                    targetEl: figLabelG,
+                    labelKey: figLabelG.dataset.labelKey,
+                    startPx: px,
+                    startPy: py,
+                    origX: origDx,
+                    origY: origDy,
+                    k: 1,
+                    curX: origDx,
+                    curY: origDy,
+                    pointerId: e.pointerId
+                };
+                figLabelG.classList.add('is-dragging');
+                previewBox.setPointerCapture(e.pointerId);
+                return;
+            }
+            const axesLayer = e.target.closest('#axes');
+            if (!axesLayer) return;
             const triadG = axesLayer.querySelector('[data-triad-x]');
             if (!triadG) return;
             e.preventDefault();
@@ -2090,7 +2136,7 @@ function bindFigureControls() {
                 drag = {
                     mode: 'label',
                     svg,
-                    axesLayer,
+                    targetEl: axesLayer,
                     labelG,
                     axisIdx: labelG.dataset.axisIdx,
                     startPx: px,
@@ -2108,7 +2154,7 @@ function bindFigureControls() {
                 drag = {
                     mode: 'triad',
                     svg,
-                    axesLayer,
+                    targetEl: axesLayer,
                     triadG,
                     startPx: px,
                     startPy: py,
@@ -2126,7 +2172,11 @@ function bindFigureControls() {
         previewBox.addEventListener('pointermove', (e) => {
             if (!drag) return;
             const [px, py] = svgPt(drag.svg, e.clientX, e.clientY);
-            if (drag.mode === 'label') {
+            if (drag.mode === 'fig-label') {
+                drag.curX = Number((drag.origX + (px - drag.startPx)).toFixed(2));
+                drag.curY = Number((drag.origY + (py - drag.startPy)).toFixed(2));
+                drag.targetEl.setAttribute('transform', `translate(${drag.curX},${drag.curY})`);
+            } else if (drag.mode === 'label') {
                 drag.curX = Number((drag.origX + (px - drag.startPx) / drag.k).toFixed(2));
                 drag.curY = Number((drag.origY + (py - drag.startPy) / drag.k).toFixed(2));
                 drag.labelG.setAttribute('transform', `translate(${drag.curX},${drag.curY})`);
@@ -2138,11 +2188,15 @@ function bindFigureControls() {
         });
         const finishDrag = () => {
             if (!drag) return;
-            const { mode, curX, curY, origX, origY, axesLayer, axisIdx } = drag;
-            axesLayer.classList.remove('is-dragging');
+            const { mode, curX, curY, origX, origY, targetEl, axisIdx, labelKey } = drag;
+            targetEl.classList.remove('is-dragging');
             drag = null;
             if (Math.hypot(curX - origX, curY - origY) < 0.5) return;
-            if (mode === 'label') {
+            if (mode === 'fig-label') {
+                const next = { ...(figure.options.labelOffsets || {}) };
+                next[labelKey] = [curX, curY];
+                figure.options.labelOffsets = next;
+            } else if (mode === 'label') {
                 const next = { ...(figure.options.axesLabelOffsets || {}) };
                 next[axisIdx] = [curX, curY];
                 figure.options.axesLabelOffsets = next;
@@ -2157,6 +2211,37 @@ function bindFigureControls() {
         };
         previewBox.addEventListener('pointerup', finishDrag);
         previewBox.addEventListener('pointercancel', finishDrag);
+
+        // Right-click on any individually moved text label resets just that one label to Auto
+        previewBox.addEventListener('contextmenu', (e) => {
+            const figLabelG = e.target.closest('.fig-drag-label');
+            if (figLabelG && figLabelG.dataset.labelKey != null) {
+                const key = figLabelG.dataset.labelKey;
+                if (figure.options.labelOffsets && key in figure.options.labelOffsets) {
+                    e.preventDefault();
+                    const next = { ...figure.options.labelOffsets };
+                    delete next[key];
+                    figure.options.labelOffsets = Object.keys(next).length ? next : null;
+                    syncFigureControls();
+                    saveFigureSettings();
+                    refreshSvgPreview();
+                }
+                return;
+            }
+            const labelG = e.target.closest('.triad-label');
+            if (labelG && labelG.dataset.axisIdx != null) {
+                const idx = labelG.dataset.axisIdx;
+                if (figure.options.axesLabelOffsets && idx in figure.options.axesLabelOffsets) {
+                    e.preventDefault();
+                    const next = { ...figure.options.axesLabelOffsets };
+                    delete next[idx];
+                    figure.options.axesLabelOffsets = Object.keys(next).length ? next : null;
+                    syncFigureControls();
+                    saveFigureSettings();
+                    refreshSvgPreview();
+                }
+            }
+        });
     }
 
     // Angle sweep: quick span chips, direction toggle, sliders, reset-start button, interactive dial
