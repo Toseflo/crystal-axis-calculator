@@ -1723,25 +1723,141 @@ function setFigStyleValue(path, value) {
     keys.reduce((o, k) => o[k], figure.style)[last] = value;
 }
 
-function renderFigStyleSelect() {
-    const sel = document.getElementById('figStyleSelect');
-    // Built with DOM nodes: saved style names are user text
-    const group = (label, names, prefix) => {
-        const g = document.createElement('optgroup');
-        g.label = label;
-        names.forEach((n) => g.append(new Option(n, `${prefix}:${n}`)));
-        return g;
+function renderFigStyleCards() {
+    const host = document.getElementById('figStyleCards');
+    if (!host) return;
+    const makeCard = (name, style, isUser) => {
+        const st = completeFigureStyle(style);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'fig-style-card' + (figure.styleName === name ? ' active' : '');
+        btn.dataset.styleGroup = isUser ? 'u' : 'b';
+        btn.dataset.styleName = name;
+        btn.setAttribute('role', 'option');
+        btn.setAttribute('aria-selected', figure.styleName === name ? 'true' : 'false');
+
+        const top = document.createElement('div');
+        top.className = 'fig-style-card-top';
+        const nm = document.createElement('span');
+        nm.className = 'fig-style-card-name';
+        nm.textContent = name;
+        const aa = document.createElement('span');
+        aa.className = 'fig-style-card-aa';
+        aa.style.fontFamily = st.fontFamily;
+        aa.textContent = 'Aa';
+        top.append(nm, aa);
+
+        const sw = document.createElement('div');
+        sw.className = 'fig-style-swatches';
+        [
+            [st.colors.sample, 'fig-swatch fig-swatch-slab'],
+            [st.colors.antenna, 'fig-swatch'],
+            [st.colors.field, 'fig-swatch'],
+            [st.colors.wave, 'fig-swatch']
+        ].forEach(([col, cls]) => {
+            const d = document.createElement('span');
+            d.className = cls;
+            d.style.background = col;
+            sw.append(d);
+        });
+
+        btn.append(top, sw);
+        if (isUser) {
+            const del = document.createElement('span');
+            del.className = 'fig-style-card-del';
+            del.dataset.delStyle = name;
+            del.title = 'Vorlage löschen';
+            del.textContent = '✕';
+            btn.append(del);
+        }
+        return btn;
     };
-    const own = Object.keys(figure.saved);
-    sel.replaceChildren(group('Mitgeliefert', Object.keys(BUILTIN_FIGURE_STYLES), 'b'));
-    if (own.length) sel.append(group('Eigene', own, 'u'));
-    if (!figure.styleName) {
-        const changed = new Option('(geändert)', '');
-        changed.disabled = true;
-        sel.append(changed);
+
+    const nodes = Object.entries(BUILTIN_FIGURE_STYLES).map(([n, s]) => makeCard(n, s, false));
+    Object.entries(figure.saved).forEach(([n, s]) => nodes.push(makeCard(n, s, true)));
+    host.replaceChildren(...nodes);
+}
+
+function renderFigSweepDial(setup) {
+    const svg = document.getElementById('figSweepDial');
+    const readout = document.getElementById('figDialReadout');
+    if (!svg || !readout) return;
+    const curPhi = (((Number(setup.phiMDeg) || 0) % 360) + 360) % 360;
+    const startDeg = figure.options.sweepFrom !== '' && Number.isFinite(Number(figure.options.sweepFrom))
+        ? (((Number(figure.options.sweepFrom) % 360) + 360) % 360)
+        : curPhi;
+    const rawSpan = figure.options.sweepSpan !== '' && Number.isFinite(Number(figure.options.sweepSpan))
+        ? Number(figure.options.sweepSpan)
+        : 0;
+    const spanDeg = Math.max(-360, Math.min(360, rawSpan));
+    const stepDeg = Math.abs(Number(figure.options.sweepStep) || 0);
+    const isOop = setup.mountMode === 'OOP';
+    const sym = isOop ? `Δ${figure.style.symbols?.theta || 'θ'}` : `Δ${figure.style.symbols?.phi || 'φ'}`;
+    const signStr = spanDeg > 0 ? '+' : spanDeg < 0 ? '−' : '';
+    readout.textContent = `${sym} = ${signStr}${Number(Math.abs(spanDeg).toFixed(1))}°`;
+
+    const R = 48;
+    const toXY = (deg, r = R) => {
+        const rad = (deg * Math.PI) / 180;
+        return [r * Math.cos(rad), -r * Math.sin(rad)];
+    };
+    const parts = [];
+    // Outer ring + 30° ticks + cardinal labels
+    parts.push(`<circle cx="0" cy="0" r="${R}" fill="rgba(15,23,42,0.75)" stroke="rgba(148,163,184,0.28)" stroke-width="1.2"/>`);
+    for (let a = 0; a < 360; a += 30) {
+        const major = a % 90 === 0;
+        const [x1, y1] = toXY(a, R - (major ? 5 : 3));
+        const [x2, y2] = toXY(a, R);
+        parts.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="rgba(148,163,184,${major ? 0.55 : 0.25})" stroke-width="${major ? 1.2 : 0.8}"/>`);
     }
-    sel.value = figure.styleName ? `${figure.saved[figure.styleName] ? 'u' : 'b'}:${figure.styleName}` : '';
-    document.getElementById('btnFigStyleDelete').disabled = !figure.saved[figure.styleName];
+    [
+        [0, '0°', 57, 3.5],
+        [90, '90°', 0, -54],
+        [180, '180°', -57, 3.5],
+        [270, '270°', 0, 61]
+    ].forEach(([, lbl, x, y]) => {
+        parts.push(`<text x="${x}" y="${y}" text-anchor="middle" fill="#64748b" font-size="8.5" font-weight="600">${lbl}</text>`);
+    });
+
+    // Swept wedge + arc
+    const absSpan = Math.abs(spanDeg);
+    if (absSpan >= 359.9) {
+        parts.push(`<circle cx="0" cy="0" r="${R - 9}" fill="rgba(59,130,246,0.16)" stroke="#3b82f6" stroke-width="1.8" stroke-dasharray="3,2"/>`);
+    } else if (absSpan > 0.5) {
+        const steps = Math.max(12, Math.ceil(absSpan / 6));
+        const pts = [];
+        for (let i = 0; i <= steps; i++) {
+            const [x, y] = toXY(startDeg + (spanDeg * i) / steps, R - 9);
+            pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+        }
+        parts.push(`<path d="M0,0L${pts.join('L')}Z" fill="rgba(59,130,246,0.2)"/>`);
+        parts.push(`<path d="M${pts.join('L')}" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round"/>`);
+    }
+
+    // Intermediate ghost rays
+    if (stepDeg >= 1 && absSpan > 0.5) {
+        const sgn = Math.sign(spanDeg) || 1;
+        for (let a = stepDeg; a < absSpan - 0.1; a += stepDeg) {
+            const [gx, gy] = toXY(startDeg + sgn * a, R - 11);
+            parts.push(`<line x1="0" y1="0" x2="${gx.toFixed(1)}" y2="${gy.toFixed(1)}" stroke="rgba(147,197,253,0.45)" stroke-width="1"/>`);
+        }
+    }
+
+    // End handle (if non-full and non-zero)
+    const endDeg = startDeg + spanDeg;
+    if (absSpan > 0.5 && absSpan < 359.9) {
+        const [ex, ey] = toXY(endDeg, R - 9);
+        parts.push(`<line x1="0" y1="0" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="rgba(96,165,250,0.6)" stroke-width="1.4" stroke-dasharray="3,2"/>`);
+        parts.push(`<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="4.5" fill="#60a5fa" stroke="#0f172a" stroke-width="1.4"/>`);
+    }
+
+    // Start vector arrow
+    const [sx, sy] = toXY(startDeg, R - 6);
+    parts.push(`<line x1="0" y1="0" x2="${sx.toFixed(1)}" y2="${sy.toFixed(1)}" stroke="#f8fafc" stroke-width="2.2" stroke-linecap="round"/>`);
+    parts.push(`<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="3.2" fill="#f8fafc"/>`);
+    parts.push(`<circle cx="0" cy="0" r="2.8" fill="#3b82f6" stroke="#f8fafc" stroke-width="1"/>`);
+
+    svg.innerHTML = parts.join('');
 }
 
 function syncFigureControls() {
@@ -1751,7 +1867,7 @@ function syncFigureControls() {
     });
     document.querySelectorAll('[data-fseg]').forEach((g) =>
         g.querySelectorAll('.seg-btn').forEach((b) => {
-            const on = b.dataset.val === figure.options[g.dataset.fseg];
+            const on = b.dataset.val === String(figure.options[g.dataset.fseg]);
             b.classList.toggle('active', on);
             b.setAttribute('aria-pressed', on);
         })
@@ -1763,30 +1879,85 @@ function syncFigureControls() {
         else el.value = v;
     });
     const bgNone = getFigStyleValue('colors.background') === 'none';
-    document.getElementById('figBgNone').checked = bgNone;
-    document.querySelector('[data-fs="colors.background"]').disabled = bgNone;
-    renderFigStyleSelect();
+    const bgChk = document.getElementById('figBgNone');
+    if (bgChk) bgChk.checked = bgNone;
+    const bgColor = document.querySelector('[data-fs="colors.background"]');
+    if (bgColor) bgColor.disabled = bgNone;
+
+    // Disable antenna-pair row when antennas are hidden
+    const devRow = document.getElementById('figDevicesRow');
+    if (devRow) devRow.classList.toggle('is-disabled', !figure.options.showAntenna);
+
+    // Sync panel quick chips
+    const curPanel = String(figure.options.panel || '').trim();
+    document.querySelectorAll('#figPanelChips .fig-pill').forEach((b) => b.classList.toggle('active', b.dataset.panel === curPanel));
+
+    // Sync width quick chips
+    const curWidth = Number(getFigStyleValue('widthMm'));
+    document.querySelectorAll('#figWidthChips .fig-pill').forEach((b) => b.classList.toggle('active', Number(b.dataset.width) === curWidth));
+
+    renderFigStyleCards();
 }
 
-// Sweep rows only when a sweep is chosen; empty fields show what they stand for
+// Sweep panels, dial, sliders and quick chips
 function updateSweepControls(setup) {
     const mode = figure.options.sweep || 'none';
-    document.querySelectorAll('.fig-sweep-row').forEach((el) => (el.style.display = mode === 'none' ? 'none' : ''));
-    document.querySelectorAll('.fig-sweep-angle').forEach((el) => (el.style.display = mode === 'angle' ? '' : 'none'));
-    document.querySelectorAll('.fig-sweep-field').forEach((el) => (el.style.display = mode === 'field' ? '' : 'none'));
-    document.querySelectorAll('.fig-sweep-unit').forEach((el) => (el.textContent = mode === 'field' ? 'mT' : '°'));
-    // angle: start (current φ_M in 0…360°) and turn; field: B0 from / to
-    document.getElementById('figSweepLabel').textContent = mode === 'field' ? 'von / bis' : 'Start / Drehung';
+    const emptyEl = document.getElementById('figSweepEmpty');
+    const angleEl = document.getElementById('figSweepAnglePanel');
+    const fieldEl = document.getElementById('figSweepFieldPanel');
+    const badgeEl = document.getElementById('figSweepBadge');
+    if (emptyEl) emptyEl.classList.toggle('hidden', mode !== 'none');
+    if (angleEl) angleEl.classList.toggle('hidden', mode !== 'angle');
+    if (fieldEl) fieldEl.classList.toggle('hidden', mode !== 'field');
+    if (badgeEl) badgeEl.hidden = mode === 'none';
+
     const phi = (((Number(setup.phiMDeg) || 0) % 360) + 360) % 360;
-    document.getElementById('figSweepFrom').placeholder = mode === 'field' ? '0' : `${Number(phi.toFixed(1))}`;
-    document.getElementById('figSweepTo').placeholder = `${Number(((Number(setup.b0Tesla) || 0) * 1000).toFixed(1))}`;
-    document.getElementById('figSweepSpan').placeholder = 'z. B. 90';
+    const b0mT = Number(((Number(setup.b0Tesla) || 0) * 1000).toFixed(1));
+
+    const fromInput = document.getElementById('figSweepFrom');
+    const fromSlider = document.getElementById('figSweepFromSlider');
+    const spanInput = document.getElementById('figSweepSpan');
+    const spanSlider = document.getElementById('figSweepSpanSlider');
+    const fieldFromInput = document.getElementById('figSweepFieldFrom');
+    const toInput = document.getElementById('figSweepTo');
+
+    if (fromInput) fromInput.placeholder = `${Number(phi.toFixed(1))}`;
+    if (spanInput) spanInput.placeholder = '90';
+    if (fieldFromInput) {
+        fieldFromInput.placeholder = '0';
+        fieldFromInput.value = mode === 'field' ? figure.options.sweepFrom : '';
+    }
+    if (toInput) toInput.placeholder = `${b0mT}`;
+
+    if (mode === 'angle') {
+        const startVal = figure.options.sweepFrom !== '' && Number.isFinite(Number(figure.options.sweepFrom))
+            ? (((Number(figure.options.sweepFrom) % 360) + 360) % 360)
+            : phi;
+        if (fromSlider) fromSlider.value = String(Math.round(startVal));
+        const spanVal = figure.options.sweepSpan !== '' && Number.isFinite(Number(figure.options.sweepSpan))
+            ? Number(figure.options.sweepSpan)
+            : 0;
+        if (spanSlider) spanSlider.value = String(Math.min(360, Math.abs(Math.round(spanVal))));
+        const dir = spanVal < 0 ? '-1' : '1';
+        document.querySelectorAll('#figSweepDirSeg .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.dir === dir));
+        document.querySelectorAll('#figSweepSpanChips .fig-pill').forEach((b) => b.classList.toggle('active', Number(b.dataset.span) === spanVal && figure.options.sweepSpan !== ''));
+        renderFigSweepDial(setup);
+    }
 }
 
 function refreshSvgPreview() {
-    updateSweepControls(getActiveSetup());
-    const svgStr = generateFigureSVG(evaluateSetup(getActiveSetup()), figure.options, figure.style);
+    const setup = getActiveSetup();
+    updateSweepControls(setup);
+    const svgStr = generateFigureSVG(evaluateSetup(setup), figure.options, figure.style);
     document.getElementById('svgPreviewContainer').innerHTML = svgStr;
+    const meta = document.getElementById('figStageMeta');
+    if (meta) {
+        const wm = /width="([\d.]+)mm"/.exec(svgStr);
+        const hm = /height="([\d.]+)mm"/.exec(svgStr);
+        const dim = wm && hm ? `${Number(wm[1]).toFixed(1)} × ${Number(hm[1]).toFixed(1)} mm` : '';
+        const cut = setup.cutPreset === 'custom' ? 'Eigener Schnitt' : setup.cutPreset;
+        meta.textContent = `${cut} · ${setup.mountMode} · φ_M = ${Number((setup.phiMDeg || 0).toFixed(1))}°${dim ? ` · ${dim}` : ''}`;
+    }
     return svgStr;
 }
 
@@ -1802,23 +1973,37 @@ function bindFigureControls() {
     loadFigureSettings();
     syncFigureControls();
 
+    // 3-tab inspector switching
+    const subtabs = document.getElementById('figSubtabs');
+    if (subtabs) {
+        subtabs.addEventListener('click', (e) => {
+            const btn = e.target.closest('.fig-subtab');
+            if (!btn) return;
+            const target = btn.dataset.fsub;
+            subtabs.querySelectorAll('.fig-subtab').forEach((b) => {
+                const on = b.dataset.fsub === target;
+                b.classList.toggle('active', on);
+                b.setAttribute('aria-selected', on ? 'true' : 'false');
+            });
+            document.querySelectorAll('[data-fsubpanel]').forEach((p) => p.classList.toggle('hidden', p.dataset.fsubpanel !== target));
+            if (target === 'sweep') updateSweepControls(getActiveSetup());
+        });
+    }
+
     const setOption = (key, value) => {
         if (key === 'sweep' && value === figure.options.sweep) return;
         figure.options[key] = value;
-        // ° and mT do not carry over: a new sweep kind starts from its defaults
         if (key === 'sweep') {
             figure.options.sweepFrom = '';
             figure.options.sweepTo = '';
-            figure.options.sweepSpan = '';
+            figure.options.sweepSpan = value === 'angle' ? '90' : '';
         }
         syncFigureControls();
         saveFigureSettings();
         refreshSvgPreview();
-        // No turn is preset: the arc appears once one is typed in
-        if (key === 'sweep' && value === 'angle') document.getElementById('figSweepSpan').focus();
     };
     document.querySelectorAll('[data-fopt]').forEach((el) =>
-        el.addEventListener('change', () => setOption(el.dataset.fopt, el.type === 'checkbox' ? el.checked : el.value))
+        el.addEventListener(el.type === 'text' ? 'input' : 'change', () => setOption(el.dataset.fopt, el.type === 'checkbox' ? el.checked : el.value))
     );
     document.querySelectorAll('[data-fseg]').forEach((g) =>
         g.addEventListener('click', (e) => {
@@ -1827,32 +2012,155 @@ function bindFigureControls() {
         })
     );
 
-    // Mouse wheel over a sweep field steps it (5° or 10 mT, Alt: 1) and redraws at once; an empty
-    // field starts from what it shows, a turn stays within ±360°
-    ['figSweepFrom', 'figSweepTo', 'figSweepSpan'].forEach((fid) => {
+    // Quick-start sweep buttons inside empty state
+    document.querySelectorAll('[data-fquick-sweep]').forEach((btn) =>
+        btn.addEventListener('click', () => setOption('sweep', btn.dataset.fquickSweep))
+    );
+
+    // Panel letter quick chips
+    const panelChips = document.getElementById('figPanelChips');
+    if (panelChips) {
+        panelChips.addEventListener('click', (e) => {
+            const btn = e.target.closest('.fig-pill');
+            if (btn) setOption('panel', btn.dataset.panel);
+        });
+    }
+
+    // Angle sweep: quick span chips, direction toggle, sliders, reset-start button, interactive dial
+    const spanChips = document.getElementById('figSweepSpanChips');
+    if (spanChips) {
+        spanChips.addEventListener('click', (e) => {
+            const btn = e.target.closest('.fig-pill');
+            if (btn) setOption('sweepSpan', btn.dataset.span);
+        });
+    }
+    const dirSeg = document.getElementById('figSweepDirSeg');
+    if (dirSeg) {
+        dirSeg.addEventListener('click', (e) => {
+            const btn = e.target.closest('.seg-btn');
+            if (!btn) return;
+            const sgn = Number(btn.dataset.dir) || 1;
+            const cur = Math.abs(Number(figure.options.sweepSpan) || 90);
+            setOption('sweepSpan', String(sgn * cur));
+        });
+    }
+    const spanSlider = document.getElementById('figSweepSpanSlider');
+    if (spanSlider) {
+        spanSlider.addEventListener('input', () => {
+            const sgn = Number(figure.options.sweepSpan) < 0 ? -1 : 1;
+            const mag = Number(spanSlider.value) || 0;
+            setOption('sweepSpan', String(mag === 0 ? 0 : sgn * mag));
+        });
+    }
+    const fromSlider = document.getElementById('figSweepFromSlider');
+    if (fromSlider) {
+        fromSlider.addEventListener('input', () => setOption('sweepFrom', fromSlider.value));
+    }
+    const startNowBtn = document.getElementById('btnFigSweepStartNow');
+    if (startNowBtn) {
+        startNowBtn.addEventListener('click', () => setOption('sweepFrom', ''));
+    }
+
+    // Interactive pointer drag on the Sweep Dial
+    const dial = document.getElementById('figSweepDial');
+    if (dial) {
+        let dragging = false;
+        const applyDialPointer = (e) => {
+            const rect = dial.getBoundingClientRect();
+            const dx = e.clientX - (rect.left + rect.width / 2);
+            const dy = e.clientY - (rect.top + rect.height / 2);
+            if (Math.hypot(dx, dy) < 6) return;
+            const setup = getActiveSetup();
+            const curPhi = (((Number(setup.phiMDeg) || 0) % 360) + 360) % 360;
+            const startDeg = figure.options.sweepFrom !== '' && Number.isFinite(Number(figure.options.sweepFrom))
+                ? (((Number(figure.options.sweepFrom) % 360) + 360) % 360)
+                : curPhi;
+            const ptrDeg = ((((Math.atan2(-dy, dx) * 180) / Math.PI) % 360) + 360) % 360;
+            const curSign = Number(figure.options.sweepSpan) < 0 ? -1 : 1;
+            let delta = ((ptrDeg - startDeg) % 360 + 360) % 360;
+            if (curSign < 0) delta = delta === 0 ? -360 : delta - 360;
+            const step = e.altKey ? 1 : 5;
+            const snapped = Math.round(delta / step) * step;
+            setOption('sweepSpan', String(Math.max(-360, Math.min(360, snapped))));
+        };
+        dial.addEventListener('pointerdown', (e) => {
+            dragging = true;
+            dial.setPointerCapture(e.pointerId);
+            applyDialPointer(e);
+        });
+        dial.addEventListener('pointermove', (e) => {
+            if (dragging) applyDialPointer(e);
+        });
+        const stopDrag = () => { dragging = false; };
+        dial.addEventListener('pointerup', stopDrag);
+        dial.addEventListener('pointercancel', stopDrag);
+    }
+
+    // Field strength sweep inputs & quick range chips
+    const fieldFromInput = document.getElementById('figSweepFieldFrom');
+    if (fieldFromInput) {
+        fieldFromInput.addEventListener('change', () => setOption('sweepFrom', fieldFromInput.value));
+    }
+    const fieldChips = document.getElementById('figFieldRangeChips');
+    if (fieldChips) {
+        fieldChips.addEventListener('click', (e) => {
+            const btn = e.target.closest('.fig-pill');
+            if (!btn) return;
+            const b0mT = Number(((Number(getActiveSetup().b0Tesla) || 0) * 1000).toFixed(1));
+            const kind = btn.dataset.frange;
+            if (kind === '0..+') {
+                figure.options.sweepFrom = '0';
+                figure.options.sweepTo = String(b0mT);
+            } else if (kind === '-..+') {
+                figure.options.sweepFrom = String(-b0mT);
+                figure.options.sweepTo = String(b0mT);
+            } else if (kind === '+..-') {
+                figure.options.sweepFrom = String(b0mT);
+                figure.options.sweepTo = String(-b0mT);
+            }
+            syncFigureControls();
+            saveFigureSettings();
+            refreshSvgPreview();
+        });
+    }
+
+    // Mouse wheel over numeric sweep fields steps them smoothly
+    ['figSweepFrom', 'figSweepFieldFrom', 'figSweepTo', 'figSweepSpan'].forEach((fid) => {
         const el = document.getElementById(fid);
+        if (!el) return;
         el.addEventListener(
             'wheel',
             (e) => {
                 const d = e.deltaY || e.deltaX;
                 if (!d) return;
                 e.preventDefault();
-                const field = figure.options.sweep === 'field' && fid !== 'figSweepSpan';
+                const field = fid === 'figSweepFieldFrom' || fid === 'figSweepTo';
                 const step = e.altKey ? 1 : field ? 10 : 5;
                 const cur = Number(el.value !== '' ? el.value : el.placeholder) || 0;
                 let next = Math.round((cur - Math.sign(d) * step) / step) * step;
                 if (fid === 'figSweepSpan') next = Math.max(-360, Math.min(360, next));
                 el.value = String(next);
-                setOption(el.dataset.fopt, el.value);
+                setOption(fid === 'figSweepFieldFrom' ? 'sweepFrom' : el.dataset.fopt, el.value);
             },
             { passive: false }
         );
     });
 
-    // Any edit turns the style into an unsaved one; the dropdown then shows "(geändert)"
+    // Preview background backdrop switcher (Weiß / Raster / Dunkel)
+    const pbgSwitch = document.getElementById('figPreviewBgSwitch');
+    if (pbgSwitch) {
+        pbgSwitch.addEventListener('click', (e) => {
+            const btn = e.target.closest('.fig-bg-btn');
+            if (!btn) return;
+            pbgSwitch.querySelectorAll('.fig-bg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+            document.getElementById('svgPreviewContainer').dataset.pbg = btn.dataset.pbg;
+        });
+    }
+
+    // Style edits
     const edited = () => {
         figure.styleName = '';
-        renderFigStyleSelect();
+        syncFigureControls();
         saveFigureSettings();
         refreshSvgPreview();
     };
@@ -1869,19 +2177,50 @@ function bindFigureControls() {
             edited();
         })
     );
-    document.getElementById('figBgNone').addEventListener('change', (e) => {
-        const color = document.querySelector('[data-fs="colors.background"]');
-        color.disabled = e.target.checked;
-        setFigStyleValue('colors.background', e.target.checked ? 'none' : color.value);
-        edited();
-    });
+    const widthChips = document.getElementById('figWidthChips');
+    if (widthChips) {
+        widthChips.addEventListener('click', (e) => {
+            const btn = e.target.closest('.fig-pill');
+            if (!btn) return;
+            setFigStyleValue('widthMm', Number(btn.dataset.width));
+            edited();
+        });
+    }
+    const bgChk = document.getElementById('figBgNone');
+    if (bgChk) {
+        bgChk.addEventListener('change', (e) => {
+            const color = document.querySelector('[data-fs="colors.background"]');
+            color.disabled = e.target.checked;
+            setFigStyleValue('colors.background', e.target.checked ? 'none' : color.value);
+            edited();
+        });
+    }
 
-    document.getElementById('figStyleSelect').addEventListener('change', (e) => {
-        const [group, ...rest] = e.target.value.split(':');
-        const name = rest.join(':');
-        const style = group === 'u' ? figure.saved[name] : BUILTIN_FIGURE_STYLES[name];
-        if (style) applyFigureStyle(style, name);
-    });
+    // Visual Style Preset Cards click + delete
+    const styleCards = document.getElementById('figStyleCards');
+    if (styleCards) {
+        styleCards.addEventListener('click', (e) => {
+            const del = e.target.closest('[data-del-style]');
+            if (del) {
+                e.stopPropagation();
+                const name = del.dataset.delStyle;
+                if (figure.saved[name]) {
+                    delete figure.saved[name];
+                    if (figure.styleName === name) applyFigureStyle(BUILTIN_FIGURE_STYLES.Standard, 'Standard');
+                    else {
+                        renderFigStyleCards();
+                        saveFigureSettings();
+                    }
+                }
+                return;
+            }
+            const card = e.target.closest('.fig-style-card');
+            if (!card) return;
+            const name = card.dataset.styleName;
+            const style = card.dataset.styleGroup === 'u' ? figure.saved[name] : BUILTIN_FIGURE_STYLES[name];
+            if (style) applyFigureStyle(style, name);
+        });
+    }
 
     const nameInput = document.getElementById('figStyleName');
     const saveBtn = document.getElementById('btnFigStyleSave');
@@ -1898,18 +2237,12 @@ function bindFigureControls() {
         figure.saved[name] = JSON.parse(JSON.stringify(figure.style));
         figure.styleName = name;
         nameInput.value = '';
-        renderFigStyleSelect();
+        renderFigStyleCards();
         saveFigureSettings();
         flashButton(saveBtn, 'Gespeichert');
     };
     saveBtn.addEventListener('click', save);
     nameInput.addEventListener('keydown', (e) => e.key === 'Enter' && save());
-
-    document.getElementById('btnFigStyleDelete').addEventListener('click', () => {
-        if (!figure.saved[figure.styleName]) return;
-        delete figure.saved[figure.styleName];
-        applyFigureStyle(BUILTIN_FIGURE_STYLES.Standard, 'Standard');
-    });
 
     document.getElementById('btnFigStyleCopy').addEventListener('click', (e) => {
         navigator.clipboard.writeText(JSON.stringify(figure.style, null, 2));

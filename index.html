@@ -684,156 +684,299 @@
             </div>
 
             <!-- Tab: SVG -->
-            <div class="modal-body svg-modal-grid fig-modal-grid export-panel" data-epanel="svg">
-                <div class="svg-options-col">
-                    <p class="export-intro">Probe und Feld immer aus derselben Sicht und im selben Maßstab.</p>
-                    <details class="more-details fig-more">
-                        <summary>Was ist drauf?</summary>
-                        <p class="fig-note">Probe mit Sender und Empfänger wie in der 3D-Ansicht (um den Antennenwinkel gedreht), dazwischen die Welle k; das Feld beginnt auf k, mit Winkel in der Ebene und – falls gekippt – aus der Ebene. Beim Sweep zeigt ein blasser Bogen, wie weit sich das Feld ab dem gezeichneten Pfeil dreht (Start leer = aktueller Winkel; 360 = volle Drehung), oder das Label nennt den Feldbereich. Daneben die Richtungen der Kanten und der Normalen (Miller-Bravais). Schrift und Linien sind Druckgrößen bei der eingestellten Breite; die Teile liegen in eigenen Inkscape-Ebenen.</p>
-                    </details>
-
-                    <div class="fig-grid">
-                        <span class="field-label">Ansicht</span>
-                        <div class="segmented-control seg-xs fig-seg" data-fseg="view" role="group" aria-label="Ansicht">
-                            <button type="button" class="seg-btn" data-val="oblique" title="Vordere Kante waagerecht, die Tiefe läuft schräg nach hinten">Schräg</button>
-                            <button type="button" class="seg-btn" data-val="corner" title="Schräg von vorn links auf die Ecke">Über Eck</button>
-                            <button type="button" class="seg-btn" data-val="top">Draufsicht</button>
-                        </div>
-                        <label class="field-label" for="figDevices">Antennen</label>
-                        <select id="figDevices" class="select-input" data-fopt="devices" title="Sender links, Empfänger rechts; „Antenne“ = kurzgeschlossene Koplanarleitung">
-                            <option value="pair">Zwei wie im Setup</option>
-                            <option value="single">Nur Sender</option>
-                            <option value="IDT-CPW">IDT → Antenne</option>
-                            <option value="CPW-IDT">Antenne → IDT</option>
-                        </select>
-                        <span class="field-label">Feldwinkel ab</span>
-                        <div class="segmented-control seg-xs fig-seg" data-fseg="angleRef" role="group" aria-label="Feldwinkel ab">
-                            <button type="button" class="seg-btn" data-val="wave">Welle k̂</button>
-                            <button type="button" class="seg-btn" data-val="edge">0°-Kante</button>
-                        </div>
-                        <span class="field-label">Winkel</span>
-                        <div class="segmented-control seg-xs fig-seg" data-fseg="angleLabels" role="group" aria-label="Winkel">
-                            <button type="button" class="seg-btn" data-val="value">30°</button>
-                            <button type="button" class="seg-btn" data-val="symbol">φ</button>
-                            <button type="button" class="seg-btn" data-val="both">φ = 30°</button>
-                        </div>
-                        <span class="field-label">Sweep</span>
-                        <div class="segmented-control seg-xs fig-seg" data-fseg="sweep" role="group" aria-label="Sweep">
-                            <button type="button" class="seg-btn" data-val="none" title="Feld wie in der 3D-Ansicht">Keiner</button>
-                            <button type="button" class="seg-btn" data-val="angle" title="Feld drehen: blasser Bogen ab dem Feldpfeil in der Drehebene des Magneten, Pfeil = Drehsinn; unter der Probe gestrichelt">Drehen</button>
-                            <button type="button" class="seg-btn" data-val="field" title="Feldstärke über einen Bereich">B₀</button>
-                        </div>
-                        <label class="field-label fig-sweep-row" for="figSweepFrom" id="figSweepLabel">Start / Drehung</label>
-                        <div class="fig-range fig-sweep-row" title="Mausrad: 5° bzw. 10 mT, mit Alt fein">
-                            <div class="num-unit"><input type="number" id="figSweepFrom" step="any" data-fopt="sweepFrom" /><span class="fig-sweep-unit">°</span></div>
-                            <div class="num-unit fig-sweep-field"><input type="number" id="figSweepTo" step="any" data-fopt="sweepTo" aria-label="bis" /><span>mT</span></div>
-                            <div class="num-unit fig-sweep-angle" title="Drehwinkel ab dem Start, negativ = andersherum; Mausrad: 5°, mit Alt fein"><input type="number" id="figSweepSpan" step="any" min="-360" max="360" data-fopt="sweepSpan" aria-label="Drehung" /><span>°</span></div>
-                        </div>
-                        <label class="field-label fig-sweep-angle" for="figSweepStep">Zwischen­pfeile</label>
-                        <select id="figSweepStep" class="select-input fig-sweep-angle" data-fopt="sweepStep">
-                            <option value="0">keine</option>
-                            <option value="90">alle 90°</option>
-                            <option value="45">alle 45°</option>
-                            <option value="30">alle 30°</option>
-                            <option value="15">alle 15°</option>
-                        </select>
-                        <label class="field-label" for="figPanel">Teilbild</label>
-                        <input type="text" id="figPanel" class="input-text" data-fopt="panel" placeholder="z. B. (a)" maxlength="8" title="Buchstabe oben links für Abbildungen aus mehreren Teilen" />
-                    </div>
-
-                    <div class="svg-chk-list fig-chk">
-                        <label><input type="checkbox" data-fopt="showAntenna" /> Antennen</label>
-                        <label><input type="checkbox" data-fopt="showWave" /> Welle k̂</label>
-                        <label><input type="checkbox" data-fopt="showAxes" /> Kristallrichtungen</label>
-                        <label><input type="checkbox" data-fopt="showCAxis" /> c-Achse</label>
-                        <label><input type="checkbox" data-fopt="showMoment" /> m̂ (Gleichgewicht)</label>
-                        <label title="Beschriftungen als $\mathbf{B}$, $\varphi$ … – in Inkscape als PDF+LaTeX (pdf_tex) speichern, dann setzt LaTeX die Schrift"><input type="checkbox" data-fopt="latex" /> LaTeX-Labels</label>
-                    </div>
-
-                    <label class="field-label" for="figStyleSelect">Stil</label>
-                    <div class="preset-dropdown-row">
-                        <select id="figStyleSelect" class="select-input"></select>
-                        <button type="button" id="btnFigStyleDelete" class="btn btn-xs btn-ghost preset-delete-btn" title="Gespeicherten Stil löschen">✕</button>
-                    </div>
-                    <details class="more-details fig-style-editor">
-                        <summary>Stil anpassen</summary>
-                        <div class="fig-style-body">
-                            <div class="fig-sub">Farben</div>
-                            <div class="fig-color-grid">
-                                <label><input type="color" data-fs="colors.sample" /> Probe</label>
-                                <label><input type="color" data-fs="colors.antenna" /> Antenne</label>
-                                <label><input type="color" data-fs="colors.field" /> Feld</label>
-                                <label><input type="color" data-fs="colors.wave" /> Welle</label>
-                                <label><input type="color" data-fs="colors.angle" /> Winkel</label>
-                                <label><input type="color" data-fs="colors.axes" /> Achsen</label>
-                                <label><input type="color" data-fs="colors.moment" /> m̂</label>
-                                <label><input type="color" data-fs="colors.text" /> Text</label>
-                                <label><input type="color" data-fs="colors.background" /> Hintergrund</label>
-                                <label><input type="checkbox" id="figBgNone" /> transparent</label>
-                            </div>
-                            <div class="fig-sub">Linien (pt)</div>
-                            <div class="fig-num-grid">
-                                <label>Feld<input type="number" min="0" step="0.1" data-fs="lines.field" /></label>
-                                <label>Welle<input type="number" min="0" step="0.1" data-fs="lines.wave" /></label>
-                                <label>Bögen<input type="number" min="0" step="0.1" data-fs="lines.arc" /></label>
-                                <label>Achsen<input type="number" min="0" step="0.1" data-fs="lines.axes" /></label>
-                                <label>Umriss<input type="number" min="0" step="0.1" data-fs="lines.outline" /></label>
-                                <label>Hilfslinien<input type="number" min="0" step="0.1" data-fs="lines.guide" /></label>
-                                <label>Spitze<input type="number" min="0" step="0.5" data-fs="arrowHeadPt" /></label>
-                            </div>
-                            <div class="fig-sub">Größe &amp; Schrift</div>
-                            <div class="fig-num-grid">
-                                <label title="Breite der gezeichneten Probe; das Bild wird eng um alles zugeschnitten">Probe (mm)<input type="number" min="30" step="5" data-fs="widthMm" /></label>
-                                <label>Schrift (pt)<input type="number" min="5" step="0.5" data-fs="fontSizePt" /></label>
-                                <label>Probendicke<input type="number" min="0" step="0.02" data-fs="sampleThickness" /></label>
-                                <label>Vektoren<select data-fs="vectorStyle">
-                                    <option value="bold">fett</option>
-                                    <option value="hat">Hut</option>
-                                    <option value="arrow">Pfeil</option>
-                                    <option value="none">schlicht</option>
-                                </select></label>
-                                <label class="wide">Schriftart<input type="text" data-fs="fontFamily" /></label>
-                            </div>
-                            <div class="fig-sub">Darstellung</div>
-                            <div class="fig-effects-grid">
-                                <label><input type="checkbox" data-fs="effects.extrude" /> 3D-Antennen</label>
-                                <label><input type="checkbox" data-fs="effects.angleFill" /> Winkelflächen</label>
-                                <label><input type="checkbox" data-fs="effects.waveLine" /> Sinuswelle</label>
-                            </div>
-                            <div class="fig-sub">Symbole</div>
-                            <div class="fig-sym-grid">
-                                <label title="Feld"><input type="text" data-fs="symbols.field" /></label>
-                                <label title="Welle"><input type="text" data-fs="symbols.wave" /></label>
-                                <label title="Moment"><input type="text" data-fs="symbols.moment" /></label>
-                                <label title="Winkel in der Ebene"><input type="text" data-fs="symbols.phi" /></label>
-                                <label title="Winkel aus der Ebene"><input type="text" data-fs="symbols.theta" /></label>
-                                <label title="Antennenwinkel"><input type="text" data-fs="symbols.dev" /></label>
-                            </div>
-                            <div class="save-preset-row">
-                                <input type="text" id="figStyleName" class="input-text" placeholder="Name für diesen Stil" />
-                                <button type="button" id="btnFigStyleSave" class="btn btn-xs btn-secondary">Speichern</button>
-                            </div>
-                            <div class="fig-style-io">
-                                <button type="button" id="btnFigStyleCopy" class="btn btn-xs btn-ghost" title="Stil als JSON in die Zwischenablage, z. B. für Kolleg:innen">Stil kopieren</button>
-                                <button type="button" id="btnFigStylePaste" class="btn btn-xs btn-ghost" title="Stil-JSON aus der Zwischenablage übernehmen">Stil einfügen</button>
-                            </div>
-                        </div>
-                    </details>
-
-                    <div class="modal-actions-stack">
-                        <button type="button" id="btnDownloadSvg" class="btn btn-primary btn-block">
-                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                            Als .svg Datei herunterladen
+            <div class="modal-body fig-studio export-panel" data-epanel="svg">
+                <div class="fig-inspector">
+                    <div class="fig-subtabs" id="figSubtabs" role="tablist" aria-label="SVG-Einstellungen">
+                        <button type="button" class="fig-subtab active" data-fsub="content" role="tab" aria-selected="true">
+                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                            <span>Inhalt</span>
                         </button>
-                        <button type="button" id="btnCopySvgCode" class="btn btn-secondary btn-block">
-                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                            SVG-Quellcode kopieren
+                        <button type="button" class="fig-subtab" data-fsub="sweep" role="tab" aria-selected="false">
+                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+                            <span>Sweep</span>
+                            <span class="fig-subtab-dot" id="figSweepBadge" hidden></span>
                         </button>
-                        <button type="button" id="btnCopyFigCaption" class="btn btn-ghost btn-block" title="Bildunterschrift in LaTeX mit den Winkeln wie gezeichnet – zum Anpassen">Bildunterschrift kopieren</button>
+                        <button type="button" class="fig-subtab" data-fsub="style" role="tab" aria-selected="false">
+                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.2" fill="currentColor"/><circle cx="15" cy="10" r="1.2" fill="currentColor"/><circle cx="12" cy="15" r="1.2" fill="currentColor"/></svg>
+                            <span>Stil</span>
+                        </button>
+                    </div>
+
+                    <div class="fig-inspector-body">
+                        <!-- Sub-tab 1: Inhalt -->
+                        <div class="fig-subpanel" data-fsubpanel="content">
+                            <div class="fig-section">
+                                <div class="fig-section-title">Perspektive</div>
+                                <div class="segmented-control seg-xs fig-seg" data-fseg="view" role="group" aria-label="Ansicht">
+                                    <button type="button" class="seg-btn" data-val="oblique" title="Vordere Kante waagerecht, Tiefe schräg nach hinten">Schräg</button>
+                                    <button type="button" class="seg-btn" data-val="corner" title="Schräg von vorn links auf die Ecke">Über Eck</button>
+                                    <button type="button" class="seg-btn" data-val="top" title="Senkrecht von oben">Draufsicht</button>
+                                </div>
+                            </div>
+
+                            <div class="fig-section">
+                                <div class="fig-section-title">Elemente</div>
+                                <div class="fig-chip-toggles">
+                                    <label class="fig-chip-toggle"><input type="checkbox" data-fopt="showAntenna" /><span>Antennen</span></label>
+                                    <label class="fig-chip-toggle"><input type="checkbox" data-fopt="showWave" /><span>Welle k̂</span></label>
+                                    <label class="fig-chip-toggle"><input type="checkbox" data-fopt="showAxes" /><span>Kristallachsen</span></label>
+                                    <label class="fig-chip-toggle"><input type="checkbox" data-fopt="showCAxis" /><span>c-Achse</span></label>
+                                    <label class="fig-chip-toggle"><input type="checkbox" data-fopt="showMoment" /><span>Moment m̂</span></label>
+                                    <label class="fig-chip-toggle" title="Beschriftungen als $\mathbf{B}$, $\varphi$ … für Inkscape PDF+LaTeX (pdf_tex)"><input type="checkbox" data-fopt="latex" /><span>LaTeX-Labels</span></label>
+                                </div>
+                                <div class="fig-subrow" id="figDevicesRow">
+                                    <span class="fig-inline-label">Antennen-Paar</span>
+                                    <div class="segmented-control seg-xs fig-seg" data-fseg="devices" role="group" aria-label="Antennen">
+                                        <button type="button" class="seg-btn" data-val="pair" title="Sender und Empfänger wie im Setup">Paar</button>
+                                        <button type="button" class="seg-btn" data-val="single" title="Nur Sender">Einzeln</button>
+                                        <button type="button" class="seg-btn" data-val="IDT-CPW" title="Sender IDT, Empfänger Antenne">IDT→CPW</button>
+                                        <button type="button" class="seg-btn" data-val="CPW-IDT" title="Sender Antenne, Empfänger IDT">CPW→IDT</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="fig-section">
+                                <div class="fig-section-title">Winkel &amp; Beschriftung</div>
+                                <div class="fig-row-2">
+                                    <span class="fig-inline-label">Anzeige</span>
+                                    <div class="segmented-control seg-xs fig-seg" data-fseg="angleLabels" role="group" aria-label="Winkel">
+                                        <button type="button" class="seg-btn" data-val="value">30°</button>
+                                        <button type="button" class="seg-btn" data-val="symbol">φ</button>
+                                        <button type="button" class="seg-btn" data-val="both">φ = 30°</button>
+                                    </div>
+                                    <span class="fig-inline-label">Referenz</span>
+                                    <div class="segmented-control seg-xs fig-seg" data-fseg="angleRef" role="group" aria-label="Feldwinkel ab">
+                                        <button type="button" class="seg-btn" data-val="wave">Welle k̂</button>
+                                        <button type="button" class="seg-btn" data-val="edge">0°-Kante</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="fig-section">
+                                <div class="fig-section-title">Teilbild-Label</div>
+                                <div class="fig-panel-bar">
+                                    <div class="fig-quick-pills" id="figPanelChips" role="group" aria-label="Teilbild Schnellwahl">
+                                        <button type="button" class="fig-pill" data-panel="">Keins</button>
+                                        <button type="button" class="fig-pill" data-panel="(a)">(a)</button>
+                                        <button type="button" class="fig-pill" data-panel="(b)">(b)</button>
+                                        <button type="button" class="fig-pill" data-panel="(c)">(c)</button>
+                                        <button type="button" class="fig-pill" data-panel="(d)">(d)</button>
+                                    </div>
+                                    <input type="text" id="figPanel" class="input-text fig-panel-input" data-fopt="panel" placeholder="eig." maxlength="8" title="Eigener Buchstabe oben links" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Sub-tab 2: Sweep -->
+                        <div class="fig-subpanel hidden" data-fsubpanel="sweep">
+                            <div class="fig-section">
+                                <div class="fig-section-title">Sweep-Typ</div>
+                                <div class="segmented-control seg-xs fig-seg" data-fseg="sweep" role="group" aria-label="Sweep">
+                                    <button type="button" class="seg-btn" data-val="none">Statisch</button>
+                                    <button type="button" class="seg-btn" data-val="angle">Winkel-Drehung</button>
+                                    <button type="button" class="seg-btn" data-val="field">Feldstärke B₀</button>
+                                </div>
+                            </div>
+
+                            <!-- Empty state when sweep === 'none' -->
+                            <div class="fig-sweep-empty" id="figSweepEmpty">
+                                <p>Zeigt das Magnetfeld statisch wie in der 3D-Ansicht.</p>
+                                <div class="fig-sweep-empty-actions">
+                                    <button type="button" class="btn btn-xs btn-secondary" data-fquick-sweep="angle">Winkel-Sweep (90°) →</button>
+                                    <button type="button" class="btn btn-xs btn-secondary" data-fquick-sweep="field">B₀-Bereich →</button>
+                                </div>
+                            </div>
+
+                            <!-- Angle sweep designer -->
+                            <div class="fig-sweep-angle-panel hidden" id="figSweepAnglePanel">
+                                <div class="fig-dial-card">
+                                    <svg id="figSweepDial" class="fig-sweep-dial" viewBox="-68 -68 136 136" role="img" aria-label="Sweep-Kompass: klicken oder ziehen zum Einstellen des Endwinkels"></svg>
+                                    <div class="fig-dial-side">
+                                        <div class="fig-dial-readout" id="figDialReadout">Δφ = 90°</div>
+                                        <div class="fig-dial-hint" id="figDialHint">Klick/Ziehen im Kreis setzt den Endwinkel.</div>
+                                        <div class="segmented-control seg-xs fig-dir-seg" id="figSweepDirSeg" role="group" aria-label="Drehrichtung">
+                                            <button type="button" class="seg-btn active" data-dir="1" title="Gegen den Uhrzeigersinn (+)">↺ +</button>
+                                            <button type="button" class="seg-btn" data-dir="-1" title="Im Uhrzeigersinn (−)">↻ −</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="fig-section">
+                                    <div class="fig-section-title">Schnellwahl Drehwinkel</div>
+                                    <div class="fig-quick-pills" id="figSweepSpanChips">
+                                        <button type="button" class="fig-pill" data-span="45">+45°</button>
+                                        <button type="button" class="fig-pill" data-span="90">+90°</button>
+                                        <button type="button" class="fig-pill" data-span="180">+180°</button>
+                                        <button type="button" class="fig-pill" data-span="360">360°</button>
+                                        <button type="button" class="fig-pill" data-span="-90">−90°</button>
+                                        <button type="button" class="fig-pill" data-span="-180">−180°</button>
+                                    </div>
+                                </div>
+
+                                <div class="fig-section">
+                                    <div class="fig-slider-head">
+                                        <label for="figSweepSpan">Drehwinkel</label>
+                                        <div class="num-unit"><input type="number" id="figSweepSpan" step="any" min="-360" max="360" data-fopt="sweepSpan" aria-label="Drehung" /><span>°</span></div>
+                                    </div>
+                                    <input type="range" id="figSweepSpanSlider" min="0" max="360" step="5" value="90" />
+                                </div>
+
+                                <div class="fig-section">
+                                    <div class="fig-slider-head">
+                                        <label for="figSweepFrom">Startwinkel <span class="muted">(φ_M)</span></label>
+                                        <div class="fig-start-right">
+                                            <button type="button" class="btn-link fig-reset-start" id="btnFigSweepStartNow" title="Aktuellen Magnetwinkel aus dem Setup übernehmen">Aktuell</button>
+                                            <div class="num-unit"><input type="number" id="figSweepFrom" step="any" data-fopt="sweepFrom" aria-label="Startwinkel" /><span>°</span></div>
+                                        </div>
+                                    </div>
+                                    <input type="range" id="figSweepFromSlider" min="0" max="360" step="5" value="0" />
+                                </div>
+
+                                <div class="fig-section">
+                                    <div class="fig-section-title">Zwischenpfeile</div>
+                                    <div class="segmented-control seg-xs fig-seg" data-fseg="sweepStep" role="group" aria-label="Zwischenpfeile">
+                                        <button type="button" class="seg-btn" data-val="0">Keine</button>
+                                        <button type="button" class="seg-btn" data-val="90">90°</button>
+                                        <button type="button" class="seg-btn" data-val="45">45°</button>
+                                        <button type="button" class="seg-btn" data-val="30">30°</button>
+                                        <button type="button" class="seg-btn" data-val="15">15°</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Field strength sweep panel -->
+                            <div class="fig-sweep-field-panel hidden" id="figSweepFieldPanel">
+                                <div class="fig-section">
+                                    <div class="fig-section-title">Schnellwahl</div>
+                                    <div class="fig-quick-pills" id="figFieldRangeChips">
+                                        <button type="button" class="fig-pill" data-frange="0..+">0 … B₀</button>
+                                        <button type="button" class="fig-pill" data-frange="-..+">−B₀ … +B₀</button>
+                                        <button type="button" class="fig-pill" data-frange="+..-">+B₀ … −B₀</button>
+                                    </div>
+                                </div>
+                                <div class="fig-section">
+                                    <div class="fig-section-title">Bereich (mT)</div>
+                                    <div class="fig-field-range-row">
+                                        <label><span>von</span><div class="num-unit"><input type="number" id="figSweepFieldFrom" step="any" /><span>mT</span></div></label>
+                                        <span class="fig-range-arrow">→</span>
+                                        <label><span>bis</span><div class="num-unit"><input type="number" id="figSweepTo" step="any" data-fopt="sweepTo" aria-label="bis" /><span>mT</span></div></label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Sub-tab 3: Stil -->
+                        <div class="fig-subpanel hidden" data-fsubpanel="style">
+                            <div class="fig-section">
+                                <div class="fig-section-title">Vorlage</div>
+                                <div class="fig-style-cards" id="figStyleCards" role="listbox" aria-label="Stilvorlagen"></div>
+                            </div>
+
+                            <div class="fig-section">
+                                <div class="fig-section-title">Darstellung</div>
+                                <div class="fig-chip-toggles fig-chip-toggles-3">
+                                    <label class="fig-chip-toggle"><input type="checkbox" data-fs="effects.extrude" /><span>3D-Antennen</span></label>
+                                    <label class="fig-chip-toggle"><input type="checkbox" data-fs="effects.angleFill" /><span>Winkelflächen</span></label>
+                                    <label class="fig-chip-toggle"><input type="checkbox" data-fs="effects.waveLine" /><span>Sinuswelle</span></label>
+                                </div>
+                            </div>
+
+                            <div class="fig-section">
+                                <div class="fig-section-title">Druckgröße &amp; Vektoren</div>
+                                <div class="fig-size-bar">
+                                    <div class="fig-quick-pills" id="figWidthChips">
+                                        <button type="button" class="fig-pill" data-width="65">65 mm</button>
+                                        <button type="button" class="fig-pill" data-width="85">85 mm</button>
+                                        <button type="button" class="fig-pill" data-width="120">120 mm</button>
+                                    </div>
+                                    <div class="num-unit fig-width-input" title="Breite der gezeichneten Probe"><input type="number" min="30" step="5" data-fs="widthMm" aria-label="Probenbreite in mm" /><span>mm</span></div>
+                                </div>
+                                <div class="fig-num-grid" style="margin-top: 8px;">
+                                    <label>Schrift (pt)<input type="number" min="5" step="0.5" data-fs="fontSizePt" /></label>
+                                    <label>Vektoren<select data-fs="vectorStyle">
+                                        <option value="bold">fett</option>
+                                        <option value="hat">Hut</option>
+                                        <option value="arrow">Pfeil</option>
+                                        <option value="none">schlicht</option>
+                                    </select></label>
+                                </div>
+                            </div>
+
+                            <details class="more-details fig-style-editor">
+                                <summary>Farben, Linien, Symbole &amp; Speichern</summary>
+                                <div class="fig-style-body">
+                                    <div class="fig-sub">Farben</div>
+                                    <div class="fig-color-grid">
+                                        <label><input type="color" data-fs="colors.sample" /> Probe</label>
+                                        <label><input type="color" data-fs="colors.antenna" /> Antenne</label>
+                                        <label><input type="color" data-fs="colors.field" /> Feld</label>
+                                        <label><input type="color" data-fs="colors.wave" /> Welle</label>
+                                        <label><input type="color" data-fs="colors.angle" /> Winkel</label>
+                                        <label><input type="color" data-fs="colors.axes" /> Achsen</label>
+                                        <label><input type="color" data-fs="colors.moment" /> m̂</label>
+                                        <label><input type="color" data-fs="colors.text" /> Text</label>
+                                        <label><input type="color" data-fs="colors.background" /> Hintergrund</label>
+                                        <label><input type="checkbox" id="figBgNone" /> transparent</label>
+                                    </div>
+                                    <div class="fig-sub">Linien (pt) &amp; Geometrie</div>
+                                    <div class="fig-num-grid">
+                                        <label>Feld<input type="number" min="0" step="0.1" data-fs="lines.field" /></label>
+                                        <label>Welle<input type="number" min="0" step="0.1" data-fs="lines.wave" /></label>
+                                        <label>Bögen<input type="number" min="0" step="0.1" data-fs="lines.arc" /></label>
+                                        <label>Achsen<input type="number" min="0" step="0.1" data-fs="lines.axes" /></label>
+                                        <label>Umriss<input type="number" min="0" step="0.1" data-fs="lines.outline" /></label>
+                                        <label>Hilfslinien<input type="number" min="0" step="0.1" data-fs="lines.guide" /></label>
+                                        <label>Spitze<input type="number" min="0" step="0.5" data-fs="arrowHeadPt" /></label>
+                                        <label>Probendicke<input type="number" min="0" step="0.02" data-fs="sampleThickness" /></label>
+                                        <label class="wide">Schriftart<input type="text" data-fs="fontFamily" /></label>
+                                    </div>
+                                    <div class="fig-sub">Symbole</div>
+                                    <div class="fig-sym-grid">
+                                        <label title="Feld"><input type="text" data-fs="symbols.field" /></label>
+                                        <label title="Welle"><input type="text" data-fs="symbols.wave" /></label>
+                                        <label title="Moment"><input type="text" data-fs="symbols.moment" /></label>
+                                        <label title="Winkel in der Ebene"><input type="text" data-fs="symbols.phi" /></label>
+                                        <label title="Winkel aus der Ebene"><input type="text" data-fs="symbols.theta" /></label>
+                                        <label title="Antennenwinkel"><input type="text" data-fs="symbols.dev" /></label>
+                                    </div>
+                                    <div class="save-preset-row">
+                                        <input type="text" id="figStyleName" class="input-text" placeholder="Als eigene Vorlage speichern…" />
+                                        <button type="button" id="btnFigStyleSave" class="btn btn-xs btn-secondary">Speichern</button>
+                                    </div>
+                                    <div class="fig-style-io">
+                                        <button type="button" id="btnFigStyleCopy" class="btn btn-xs btn-ghost" title="Stil als JSON in die Zwischenablage">JSON kopieren</button>
+                                        <button type="button" id="btnFigStylePaste" class="btn btn-xs btn-ghost" title="Stil-JSON aus der Zwischenablage übernehmen">JSON einfügen</button>
+                                    </div>
+                                </div>
+                            </details>
+                        </div>
                     </div>
                 </div>
-                <div class="svg-preview-col">
-                    <div id="svgPreviewContainer" class="svg-preview-box"></div>
+
+                <!-- Right pane: sticky live preview stage + pinned action bar -->
+                <div class="fig-stage">
+                    <div class="fig-stage-bar">
+                        <span class="fig-stage-meta" id="figStageMeta">65 × 28 mm</span>
+                        <div class="fig-bg-switch" id="figPreviewBgSwitch" role="group" aria-label="Vorschau-Hintergrund">
+                            <button type="button" class="fig-bg-btn active" data-pbg="white" title="Weißes Papier">Weiß</button>
+                            <button type="button" class="fig-bg-btn" data-pbg="checker" title="Transparenz-Raster">Raster</button>
+                            <button type="button" class="fig-bg-btn" data-pbg="dark" title="Dunkle Folie">Dunkel</button>
+                        </div>
+                    </div>
+                    <div id="svgPreviewContainer" class="svg-preview-box fig-preview-stage" data-pbg="white"></div>
+                    <div class="fig-action-bar">
+                        <button type="button" id="btnDownloadSvg" class="btn btn-primary">
+                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            <span>Als .svg herunterladen</span>
+                        </button>
+                        <button type="button" id="btnCopySvgCode" class="btn btn-secondary">
+                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                            <span>SVG kopieren</span>
+                        </button>
+                        <button type="button" id="btnCopyFigCaption" class="btn btn-ghost" title="Bildunterschrift in LaTeX mit den gezeichneten Winkeln kopieren">
+                            <span>LaTeX-Caption</span>
+                        </button>
+                    </div>
                 </div>
             </div>
 
