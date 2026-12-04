@@ -1888,6 +1888,16 @@ function syncFigureControls() {
     const devRow = document.getElementById('figDevicesRow');
     if (devRow) devRow.classList.toggle('is-disabled', !figure.options.showAntenna);
 
+    // Sync coordinate triad 3x3 position grid
+    const axesRow = document.getElementById('figAxesPosRow');
+    if (axesRow) axesRow.classList.toggle('is-disabled', !figure.options.showAxes);
+    const curAxesPos = figure.options.axesPos || 'auto';
+    document.querySelectorAll('#figAxesPosGrid .fig-pos-btn').forEach((b) =>
+        b.classList.toggle('active', b.dataset.axesPos === curAxesPos)
+    );
+    const axesHint = document.getElementById('figAxesPosHint');
+    if (axesHint) axesHint.textContent = curAxesPos === 'custom' ? 'Frei platziert (Auto zum Zurücksetzen)' : 'Im Bild frei ziehbar';
+
     // Sync panel quick chips
     const curPanel = String(figure.options.panel || '').trim();
     document.querySelectorAll('#figPanelChips .fig-pill').forEach((b) => b.classList.toggle('active', b.dataset.panel === curPanel));
@@ -2024,6 +2034,75 @@ function bindFigureControls() {
             const btn = e.target.closest('.fig-pill');
             if (btn) setOption('panel', btn.dataset.panel);
         });
+    }
+
+    // Coordinate triad 3x3 position grid
+    const axesPosGrid = document.getElementById('figAxesPosGrid');
+    if (axesPosGrid) {
+        axesPosGrid.addEventListener('click', (e) => {
+            const btn = e.target.closest('.fig-pos-btn');
+            if (!btn) return;
+            figure.options.axesPos = btn.dataset.axesPos;
+            figure.options.axesX = null;
+            figure.options.axesY = null;
+            syncFigureControls();
+            saveFigureSettings();
+            refreshSvgPreview();
+        });
+    }
+
+    // Free drag-and-drop of the coordinate triad directly inside the live SVG preview
+    const previewBox = document.getElementById('svgPreviewContainer');
+    if (previewBox) {
+        let drag = null;
+        const svgPt = (svg, clientX, clientY) => {
+            const ctm = svg.getScreenCTM();
+            if (!ctm) return [0, 0];
+            const inv = ctm.inverse();
+            const pt = svg.createSVGPoint();
+            pt.x = clientX;
+            pt.y = clientY;
+            const out = pt.matrixTransform(inv);
+            return [out.x, out.y];
+        };
+        previewBox.addEventListener('pointerdown', (e) => {
+            const axesLayer = e.target.closest('#axes');
+            const svg = previewBox.querySelector('svg');
+            if (!axesLayer || !svg) return;
+            const triadG = axesLayer.querySelector('[data-triad-x]');
+            if (!triadG) return;
+            e.preventDefault();
+            const [px, py] = svgPt(svg, e.clientX, e.clientY);
+            const origX = Number(triadG.dataset.triadX) || 0;
+            const origY = Number(triadG.dataset.triadY) || 0;
+            const scaleMatch = /scale\(([-\d.]+)\)/.exec(triadG.getAttribute('transform') || '');
+            const k = scaleMatch ? Number(scaleMatch[1]) : 1;
+            drag = { svg, axesLayer, triadG, startPx: px, startPy: py, origX, origY, k, curX: origX, curY: origY, pointerId: e.pointerId };
+            axesLayer.classList.add('is-dragging');
+            previewBox.setPointerCapture(e.pointerId);
+        });
+        previewBox.addEventListener('pointermove', (e) => {
+            if (!drag) return;
+            const [px, py] = svgPt(drag.svg, e.clientX, e.clientY);
+            drag.curX = Number((drag.origX + (px - drag.startPx)).toFixed(2));
+            drag.curY = Number((drag.origY + (py - drag.startPy)).toFixed(2));
+            drag.triadG.setAttribute('transform', `translate(${drag.curX},${drag.curY}) scale(${drag.k})`);
+        });
+        const finishDrag = () => {
+            if (!drag) return;
+            const { curX, curY, origX, origY, axesLayer } = drag;
+            axesLayer.classList.remove('is-dragging');
+            drag = null;
+            if (Math.hypot(curX - origX, curY - origY) < 0.5) return;
+            figure.options.axesPos = 'custom';
+            figure.options.axesX = curX;
+            figure.options.axesY = curY;
+            syncFigureControls();
+            saveFigureSettings();
+            refreshSvgPreview();
+        };
+        previewBox.addEventListener('pointerup', finishDrag);
+        previewBox.addEventListener('pointercancel', finishDrag);
     }
 
     // Angle sweep: quick span chips, direction toggle, sliders, reset-start button, interactive dial

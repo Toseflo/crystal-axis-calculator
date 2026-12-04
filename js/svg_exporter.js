@@ -168,6 +168,9 @@ export const DEFAULT_FIGURE_OPTIONS = {
     devices: 'pair', // 'pair' | 'single' | 'IDT-CPW' | 'CPW-IDT' (emitter first)
     showWave: true,
     showAxes: true,
+    axesPos: 'auto', // 'auto' | 'tl' | 'tc' | 'tr' | 'ml' | 'mr' | 'bl' | 'bc' | 'br' | 'custom'
+    axesX: null, // custom triad origin x in SVG pt (when axesPos === 'custom')
+    axesY: null, // custom triad origin y in SVG pt (when axesPos === 'custom')
     showCAxis: true,
     showMoment: false,
     latex: false,
@@ -1331,24 +1334,63 @@ export function generateFigureSVG(state, options = {}, styleIn = null) {
         const k = latex ? 1 : TRIAD_SCALE; // LaTeX sets its own text size, the labels would outgrow the box
         box = { l: box.l * k, r: box.r * k, t: box.t * k, b: box.b * k };
 
-        // Cheapest free spot: not on the sample or any arrow, smallest overall figure, then bottom left
-        const hull = convexHull(slab.map(toSvg));
-        const step = fs * 0.4;
-        let best = null;
-        for (let i = -40; i <= 40; i++) {
-            for (let j = -40; j <= 40; j++) {
-                const ox = core.l - box.l + i * step;
-                const oy = core.b - box.b - j * step;
-                const r = { l: ox + box.l, r: ox + box.r, t: oy + box.t, b: oy + box.b };
-                const e = grow(r, fs * 0.35);
-                if (convexOverlap(boxPoly(e), hull)) continue;
-                if (lines.some(([a, z]) => segHitsBox(a, z, e))) continue;
-                const u = unionBox(core, r);
-                const cost = (u.r - u.l) * (u.b - u.t) + (r.l - core.l + core.b - r.b) * fs * 0.05;
-                if (!best || cost < best.cost) best = { cost, ox, oy };
+        // Triad placement: custom (dragged), directional preset (8 spots), or cheapest free corner (auto)
+        const pos = o.axesPos || 'auto';
+        let ox;
+        let oy;
+        if (pos === 'custom' && o.axesX != null && o.axesY != null && Number.isFinite(Number(o.axesX)) && Number.isFinite(Number(o.axesY))) {
+            ox = Number(o.axesX);
+            oy = Number(o.axesY);
+        } else {
+            const hull = convexHull(slab.map(toSvg));
+            const step = fs * 0.4;
+            const bw = box.r - box.l;
+            const bh = box.b - box.t;
+            const pad = fs * 0.55;
+            const midX = (core.l + core.r) / 2;
+            const midY = (core.t + core.b) / 2;
+            const targets = {
+                tl: [core.l, core.t],
+                tc: [midX, core.t - bh / 2 - pad],
+                tr: [core.r, core.t],
+                ml: [core.l - bw / 2 - pad, midY],
+                mr: [core.r + bw / 2 + pad, midY],
+                bl: [core.l, core.b],
+                bc: [midX, core.b + bh / 2 + pad],
+                br: [core.r, core.b]
+            };
+            const target = targets[pos] || null;
+            const iMin = Math.floor((core.l - bw - pad * 3 - (core.l - box.l)) / step) - 2;
+            const iMax = Math.ceil((core.r + bw + pad * 3 - (core.l - box.l)) / step) + 2;
+            const jMin = Math.floor((core.t - bh - pad * 3 - (core.t - box.t)) / step) - 2;
+            const jMax = Math.ceil((core.b + bh + pad * 3 - (core.t - box.t)) / step) + 2;
+            let best = null;
+            for (let i = iMin; i <= iMax; i++) {
+                for (let j = jMin; j <= jMax; j++) {
+                    const cx0 = core.l - box.l + i * step;
+                    const cy0 = core.t - box.t + j * step;
+                    const r = { l: cx0 + box.l, r: cx0 + box.r, t: cy0 + box.t, b: cy0 + box.b };
+                    const e = grow(r, fs * 0.35);
+                    if (convexOverlap(boxPoly(e), hull)) continue;
+                    if (lines.some(([a, z]) => segHitsBox(a, z, e))) continue;
+                    let cost;
+                    if (target) {
+                        const rcx = (r.l + r.r) / 2;
+                        const rcy = (r.t + r.b) / 2;
+                        cost = Math.hypot(rcx - target[0], rcy - target[1]);
+                    } else {
+                        const u = unionBox(core, r);
+                        cost = (u.r - u.l) * (u.b - u.t) + (r.l - core.l + core.b - r.b) * fs * 0.05;
+                    }
+                    if (!best || cost < best.cost) best = { cost, ox: cx0, oy: cy0 };
+                }
             }
+            const fallback = target
+                ? { ox: target[0] - (box.l + box.r) / 2, oy: target[1] - (box.t + box.b) / 2 }
+                : { ox: core.l - box.l, oy: core.b - box.b + fs };
+            ox = (best || fallback).ox;
+            oy = (best || fallback).oy;
         }
-        const { ox, oy } = best || { ox: core.l - box.l, oy: core.b - box.b + fs };
 
         // Drawn around (0, 0) at full size and scaled as one group; lines keep their stroke width
         const g = [];
@@ -1371,7 +1413,7 @@ export function generateFigureSVG(state, options = {}, styleIn = null) {
             g.push(typeof a.content === 'function' ? a.content(b.l, b.y) : `<text x="${n2(b.x)}" y="${n2(b.y)}" text-anchor="${b.anchor}" fill="${C.text}" font-size="${fs}">${a.content}</text>`);
         });
         if (axes.some((a) => !a.toward)) g.push(`<circle cx="0" cy="0" r="${n2(sw * 1.05)}" fill="${C.axes}"/>`);
-        layers.axes.push(`<g transform="translate(${n2(ox)},${n2(oy)}) scale(${n2(k)})">${g.join('')}</g>`);
+        layers.axes.push(`<g data-triad-x="${n2(ox)}" data-triad-y="${n2(oy)}" transform="translate(${n2(ox)},${n2(oy)}) scale(${n2(k)})">${g.join('')}</g>`);
         triadBox = { l: ox + box.l, r: ox + box.r, t: oy + box.t, b: oy + box.b };
         ink.push([triadBox.l, triadBox.t], [triadBox.r, triadBox.b]);
         core = boundsOf(ink);
