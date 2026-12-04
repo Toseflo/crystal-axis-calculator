@@ -1888,15 +1888,22 @@ function syncFigureControls() {
     const devRow = document.getElementById('figDevicesRow');
     if (devRow) devRow.classList.toggle('is-disabled', !figure.options.showAntenna);
 
-    // Sync coordinate triad 3x3 position grid
+    // Sync coordinate triad 3x3 position grid + crystal-corner anchor button
     const axesRow = document.getElementById('figAxesPosRow');
     if (axesRow) axesRow.classList.toggle('is-disabled', !figure.options.showAxes);
     const curAxesPos = figure.options.axesPos || 'auto';
-    document.querySelectorAll('#figAxesPosGrid .fig-pos-btn').forEach((b) =>
+    document.querySelectorAll('#figAxesPosRow [data-axes-pos]').forEach((b) =>
         b.classList.toggle('active', b.dataset.axesPos === curAxesPos)
     );
     const axesHint = document.getElementById('figAxesPosHint');
-    if (axesHint) axesHint.textContent = curAxesPos === 'custom' ? 'Frei platziert (Auto zum Zurücksetzen)' : 'Im Bild frei ziehbar';
+    if (axesHint) {
+        axesHint.textContent =
+            curAxesPos === 'custom'
+                ? 'Frei platziert (Auto zum Zurücksetzen)'
+                : curAxesPos === 'corner'
+                  ? 'An Kristallecke verankert'
+                  : 'Im Bild frei ziehbar';
+    }
 
     // Sync panel quick chips
     const curPanel = String(figure.options.panel || '').trim();
@@ -2036,22 +2043,23 @@ function bindFigureControls() {
         });
     }
 
-    // Coordinate triad 3x3 position grid
-    const axesPosGrid = document.getElementById('figAxesPosGrid');
-    if (axesPosGrid) {
-        axesPosGrid.addEventListener('click', (e) => {
-            const btn = e.target.closest('.fig-pos-btn');
+    // Coordinate triad position controls (3x3 grid + crystal-corner anchor)
+    const axesPosRow = document.getElementById('figAxesPosRow');
+    if (axesPosRow) {
+        axesPosRow.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-axes-pos]');
             if (!btn) return;
             figure.options.axesPos = btn.dataset.axesPos;
             figure.options.axesX = null;
             figure.options.axesY = null;
+            figure.options.axesLabelOffsets = null;
             syncFigureControls();
             saveFigureSettings();
             refreshSvgPreview();
         });
     }
 
-    // Free drag-and-drop of the coordinate triad directly inside the live SVG preview
+    // Free drag-and-drop of the coordinate triad (and individual axis labels) inside the live SVG preview
     const previewBox = document.getElementById('svgPreviewContainer');
     if (previewBox) {
         let drag = null;
@@ -2073,30 +2081,76 @@ function bindFigureControls() {
             if (!triadG) return;
             e.preventDefault();
             const [px, py] = svgPt(svg, e.clientX, e.clientY);
-            const origX = Number(triadG.dataset.triadX) || 0;
-            const origY = Number(triadG.dataset.triadY) || 0;
             const scaleMatch = /scale\(([-\d.]+)\)/.exec(triadG.getAttribute('transform') || '');
             const k = scaleMatch ? Number(scaleMatch[1]) : 1;
-            drag = { svg, axesLayer, triadG, startPx: px, startPy: py, origX, origY, k, curX: origX, curY: origY, pointerId: e.pointerId };
+            const labelG = e.target.closest('.triad-label');
+            if (labelG && labelG.dataset.axisIdx != null) {
+                const origDx = Number(labelG.dataset.dx) || 0;
+                const origDy = Number(labelG.dataset.dy) || 0;
+                drag = {
+                    mode: 'label',
+                    svg,
+                    axesLayer,
+                    labelG,
+                    axisIdx: labelG.dataset.axisIdx,
+                    startPx: px,
+                    startPy: py,
+                    origX: origDx,
+                    origY: origDy,
+                    k,
+                    curX: origDx,
+                    curY: origDy,
+                    pointerId: e.pointerId
+                };
+            } else {
+                const origX = Number(triadG.dataset.triadX) || 0;
+                const origY = Number(triadG.dataset.triadY) || 0;
+                drag = {
+                    mode: 'triad',
+                    svg,
+                    axesLayer,
+                    triadG,
+                    startPx: px,
+                    startPy: py,
+                    origX,
+                    origY,
+                    k,
+                    curX: origX,
+                    curY: origY,
+                    pointerId: e.pointerId
+                };
+            }
             axesLayer.classList.add('is-dragging');
             previewBox.setPointerCapture(e.pointerId);
         });
         previewBox.addEventListener('pointermove', (e) => {
             if (!drag) return;
             const [px, py] = svgPt(drag.svg, e.clientX, e.clientY);
-            drag.curX = Number((drag.origX + (px - drag.startPx)).toFixed(2));
-            drag.curY = Number((drag.origY + (py - drag.startPy)).toFixed(2));
-            drag.triadG.setAttribute('transform', `translate(${drag.curX},${drag.curY}) scale(${drag.k})`);
+            if (drag.mode === 'label') {
+                drag.curX = Number((drag.origX + (px - drag.startPx) / drag.k).toFixed(2));
+                drag.curY = Number((drag.origY + (py - drag.startPy) / drag.k).toFixed(2));
+                drag.labelG.setAttribute('transform', `translate(${drag.curX},${drag.curY})`);
+            } else {
+                drag.curX = Number((drag.origX + (px - drag.startPx)).toFixed(2));
+                drag.curY = Number((drag.origY + (py - drag.startPy)).toFixed(2));
+                drag.triadG.setAttribute('transform', `translate(${drag.curX},${drag.curY}) scale(${drag.k})`);
+            }
         });
         const finishDrag = () => {
             if (!drag) return;
-            const { curX, curY, origX, origY, axesLayer } = drag;
+            const { mode, curX, curY, origX, origY, axesLayer, axisIdx } = drag;
             axesLayer.classList.remove('is-dragging');
             drag = null;
             if (Math.hypot(curX - origX, curY - origY) < 0.5) return;
-            figure.options.axesPos = 'custom';
-            figure.options.axesX = curX;
-            figure.options.axesY = curY;
+            if (mode === 'label') {
+                const next = { ...(figure.options.axesLabelOffsets || {}) };
+                next[axisIdx] = [curX, curY];
+                figure.options.axesLabelOffsets = next;
+            } else {
+                figure.options.axesPos = 'custom';
+                figure.options.axesX = curX;
+                figure.options.axesY = curY;
+            }
             syncFigureControls();
             saveFigureSettings();
             refreshSvgPreview();

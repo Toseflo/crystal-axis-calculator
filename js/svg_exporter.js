@@ -168,9 +168,10 @@ export const DEFAULT_FIGURE_OPTIONS = {
     devices: 'pair', // 'pair' | 'single' | 'IDT-CPW' | 'CPW-IDT' (emitter first)
     showWave: true,
     showAxes: true,
-    axesPos: 'auto', // 'auto' | 'tl' | 'tc' | 'tr' | 'ml' | 'mr' | 'bl' | 'bc' | 'br' | 'custom'
+    axesPos: 'auto', // 'auto' | 'corner' | 'tl' | 'tc' | 'tr' | 'ml' | 'mr' | 'bl' | 'bc' | 'br' | 'custom'
     axesX: null, // custom triad origin x in SVG pt (when axesPos === 'custom')
     axesY: null, // custom triad origin y in SVG pt (when axesPos === 'custom')
+    axesLabelOffsets: null, // optional per-axis label offsets { [idx]: [dx, dy] } in triad-local units
     showCAxis: true,
     showMoment: false,
     latex: false,
@@ -1278,6 +1279,10 @@ export function generateFigureSVG(state, options = {}, styleIn = null) {
             const up = dot(cHat, nrm) >= 0;
             axes.push({ d: up ? cHat : mul(cHat, -1), ...millerLabel(up ? '[0001]' : `[0001${OVERLINE}]`, up ? '[0001]' : '[000\\bar{1}]'), dashed: true });
         }
+        const pos = o.axesPos || 'auto';
+        const isCorner = pos === 'corner';
+        const k = latex ? 1 : TRIAD_SCALE; // LaTeX sets its own text size, the labels would outgrow the box
+
         const o0 = cam.proj(origin);
         axes.forEach((a) => {
             const p = cam.proj(a.d);
@@ -1288,15 +1293,70 @@ export function generateFigureSVG(state, options = {}, styleIn = null) {
             a.u = d ? [dx / d, dy / d] : [0, 0];
             a.ex = a.u[0] * axLen * Math.min(1, d);
             a.ey = a.u[1] * axLen * Math.min(1, d);
-            // label on the extension of its axis; the ring's label down left
-            a.cands = (ox, oy) =>
-                a.toward
-                    ? [[-0.71, 0.71], [0, 1], [-1, 0], [0.71, 0.71]].map(([ux, uy], i) => beyond(ox, oy, ux, uy, a.width, ring + fs * 0.3, i))
-                    : [[0, 0], [30, 1], [-30, 1], [60, 2], [-60, 2], [90, 3], [-90, 3], [120, 4], [-120, 4]].map(([deg, pen]) => {
-                          const [ux, uy] = turn(a.u, deg);
-                          return beyond(ox + a.ex, oy + a.ey, ux, uy, a.width, gap, pen);
-                      });
+            // label on the extension of its axis; the ring's label down left.
+            // When anchored on a crystal corner, also offer perpendicular side-of-shaft spots
+            // so labels clear the slab edges cleanly instead of sitting on top of them.
+            a.cands = (cx0, cy0) => {
+                if (a.toward) {
+                    return [[-0.71, 0.71], [0, 1], [-1, 0], [0.71, 0.71], [-0.71, -0.71]].map(([ux, uy], i) =>
+                        beyond(cx0, cy0, ux, uy, a.width, ring + fs * 0.3, i)
+                    );
+                }
+                const list = [[0, 0], [30, 1], [-30, 1], [60, 2], [-60, 2], [90, 2.5], [-90, 2.5], [120, 4], [-120, 4]].map(([deg, pen]) => {
+                    const [ux, uy] = turn(a.u, deg);
+                    return beyond(cx0 + a.ex, cy0 + a.ey, ux, uy, a.width, gap, pen);
+                });
+                if (isCorner) {
+                    // Cardinal and diagonal-above-edge offsets from the tip clear slanted/front crystal edges cleanly:
+                    // e.g. [11̅00] right of the left-edge tip and [112̅0] just above-right of the front-edge tip.
+                    if (a.u[0] > 0.7) {
+                        // Directly above-right of the front-edge arrow tip, clear of both the front edge and y-axis label
+                        list.push(beyond(cx0 + a.ex + fs * 0.25, cy0 + a.ey - fs * 0.65, 1, 0, a.width, fs * 0.2, 0.4));
+                        list.push(beyond(cx0 + a.ex + fs * 0.6, cy0 + a.ey - fs * 0.65, 1, 0, a.width, fs * 0.2, 0.6));
+                    }
+                    if (a.u[0] > 0.2 && a.u[1] < -0.4) {
+                        // Directly right and slightly above the slanted left-edge tip
+                        list.push(beyond(cx0 + a.ex + fs * 0.35, cy0 + a.ey - fs * 0.55, 1, 0, a.width, fs * 0.2, 0.5));
+                    }
+                    for (const [ux, uy, g, pen] of [
+                        [0.95, -0.32, 0.7, 0.9],
+                        [1, 0, 0.55, 1.1],
+                        [1, 0, 0.9, 1.3],
+                        [0, -1, 0.45, 1.1],
+                        [0.92, 0.38, 0.65, 1.4],
+                        [-1, 0, 0.55, 1.6],
+                        [0, 1, 0.45, 2.2]
+                    ]) {
+                        list.push(beyond(cx0 + a.ex, cy0 + a.ey, ux, uy, a.width, fs * g, pen));
+                    }
+                    for (const [f, basePen] of [[0.9, 1.4], [0.65, 2.0]]) {
+                        const sx = cx0 + a.ex * f;
+                        const sy = cy0 + a.ey * f;
+                        for (const [g, gPen] of [[0.4, 0], [0.9, 0.8], [1.4, 1.8]]) {
+                            for (const s of [1, -1]) {
+                                list.push(beyond(sx, sy, -a.u[1] * s, a.u[0] * s, a.width, fs * g, basePen + gPen));
+                            }
+                        }
+                    }
+                }
+                return list;
+            };
         });
+
+        // When anchored on the crystal corner (front-left top vertex), transform scene obstacles
+        // into triad-local coordinates so axis labels avoid slab edges and antennas.
+        let cornerOx = 0;
+        let cornerOy = 0;
+        let localLines = [];
+        let localAreas = [];
+        let localSlabHull = null;
+        if (isCorner) {
+            [cornerOx, cornerOy] = toSvg(top[0]);
+            const toLocal = ([px, py]) => [(px - cornerOx) / k, (py - cornerOy) / k];
+            localLines = lines.map(([p, q]) => [toLocal(p), toLocal(q)]);
+            localAreas = areas.map(([poly]) => poly.map(toLocal));
+            localSlabHull = convexHull(slab.map(toSvg)).map(toLocal);
+        }
 
         // Label spots chosen together (axes close in direction would push each other aside one by
         // one): no two labels touching, none on an axis, each as close to its own axis end as possible
@@ -1312,10 +1372,16 @@ export function generateFigureSVG(state, options = {}, styleIn = null) {
                 return;
             }
             opts[i].forEach(({ cand, box }, j) => {
-                const e = grow(box, fs * 0.15);
+                const e = grow(box, fs * (isCorner ? 0.04 : 0.15));
                 let add = cand.pen;
-                sel.forEach((k, m) => boxesTouch(e, opts[m][k].box) && (add += 100));
-                axSegs.forEach(([p, q]) => segHitsBox(p, q, e) && (add += 12));
+                sel.forEach((mPick, m) => boxesTouch(e, opts[m][mPick].box) && (add += 100));
+                axSegs.forEach(([p, q]) => segHitsBox(p, q, e) && (add += isCorner ? 45 : 12));
+                if (isCorner) {
+                    const ec = grow(box, fs * 0.06);
+                    const bp = boxPoly(ec);
+                    localLines.forEach(([p, q]) => segHitsBox(p, q, ec) && (add += 45));
+                    localAreas.forEach((poly) => convexOverlap(bp, poly) && (add += 60));
+                }
                 sel.push(j);
                 choose(i + 1, sel, cost + add);
                 sel.pop();
@@ -1331,14 +1397,15 @@ export function generateFigureSVG(state, options = {}, styleIn = null) {
         });
 
         // The triad is drawn smaller than the rest (k), so it fits into a free corner of the drawing
-        const k = latex ? 1 : TRIAD_SCALE; // LaTeX sets its own text size, the labels would outgrow the box
         box = { l: box.l * k, r: box.r * k, t: box.t * k, b: box.b * k };
 
-        // Triad placement: custom (dragged), directional preset (8 spots), or cheapest free corner (auto)
-        const pos = o.axesPos || 'auto';
+        // Triad placement: corner-anchored, custom (dragged), directional preset (8 spots), or auto
         let ox;
         let oy;
-        if (pos === 'custom' && o.axesX != null && o.axesY != null && Number.isFinite(Number(o.axesX)) && Number.isFinite(Number(o.axesY))) {
+        if (isCorner) {
+            ox = cornerOx;
+            oy = cornerOy;
+        } else if (pos === 'custom' && o.axesX != null && o.axesY != null && Number.isFinite(Number(o.axesX)) && Number.isFinite(Number(o.axesY))) {
             ox = Number(o.axesX);
             oy = Number(o.axesY);
         } else {
@@ -1392,29 +1459,40 @@ export function generateFigureSVG(state, options = {}, styleIn = null) {
             oy = (best || fallback).oy;
         }
 
-        // Drawn around (0, 0) at full size and scaled as one group; lines keep their stroke width
+        // Drawn around (0, 0) at full size and scaled as one group; lines keep their stroke width.
+        // When anchored on the crystal corner, use bolder strokes and arrowheads so arrows stand out
+        // clearly on top of the slab edges.
         const g = [];
-        const sw = L.axes / k;
+        const sw = (L.axes * (isCorner ? 1.55 : 1)) / k;
         const at = ([x, y]) => [ox + x * k, oy + y * k];
+        const labelOffsets = o.axesLabelOffsets && typeof o.axesLabelOffsets === 'object' ? o.axesLabelOffsets : null;
+        let finalBox = { l: -ring, r: ring, t: -ring, b: ring };
         axes.forEach((a, i) => {
             if (a.toward) {
                 g.push(`<circle cx="0" cy="0" r="${n2(ring)}" fill="none" stroke="${C.axes}" stroke-width="${n2(sw)}"/>`);
                 g.push(`<circle cx="0" cy="0" r="${n2(sw * 1.2)}" fill="${C.axes}"/>`);
             } else {
                 const [ux, uy] = a.u;
-                const hl = fs * 0.52;
+                const hl = fs * (isCorner ? 0.68 : 0.52);
                 addLine([at([0, 0]), at([a.ex, a.ey])], W_LINE);
                 g.push(
-                    `<path d="M0,0L${n2(a.ex - ux * hl * 0.7)},${n2(a.ey - uy * hl * 0.7)}" stroke="${C.axes}" stroke-width="${n2(sw)}" fill="none"${a.dashed ? ` stroke-dasharray="${n2(sw * 3)},${n2(sw * 2)}"` : ''}/>`,
+                    `<path d="M0,0L${n2(a.ex - ux * hl * 0.68)},${n2(a.ey - uy * hl * 0.68)}" stroke="${C.axes}" stroke-width="${n2(sw)}" fill="none"${a.dashed ? ` stroke-dasharray="${n2(sw * 3)},${n2(sw * 2)}"` : ''}/>`,
                     headPath([a.ex, a.ey], ux, uy, hl, C.axes)
                 );
             }
             const b = opts[i][pick[i]].box;
-            g.push(typeof a.content === 'function' ? a.content(b.l, b.y) : `<text x="${n2(b.x)}" y="${n2(b.y)}" text-anchor="${b.anchor}" fill="${C.text}" font-size="${fs}">${a.content}</text>`);
+            const off = Array.isArray(labelOffsets?.[i]) ? labelOffsets[i] : [0, 0];
+            const dx = Number.isFinite(Number(off[0])) ? Number(off[0]) : 0;
+            const dy = Number.isFinite(Number(off[1])) ? Number(off[1]) : 0;
+            finalBox = unionBox(finalBox, { l: a.ex, r: a.ex, t: a.ey, b: a.ey });
+            finalBox = unionBox(finalBox, { l: b.l + dx, r: b.r + dx, t: b.t + dy, b: b.b + dy });
+            const lblSvg = typeof a.content === 'function' ? a.content(b.l, b.y) : `<text x="${n2(b.x)}" y="${n2(b.y)}" text-anchor="${b.anchor}" fill="${C.text}" font-size="${fs}">${a.content}</text>`;
+            const trAttr = dx || dy ? ` transform="translate(${n2(dx)},${n2(dy)})"` : '';
+            g.push(`<g class="triad-label" data-axis-idx="${i}" data-dx="${n2(dx)}" data-dy="${n2(dy)}"${trAttr}>${lblSvg}</g>`);
         });
-        if (axes.some((a) => !a.toward)) g.push(`<circle cx="0" cy="0" r="${n2(sw * 1.05)}" fill="${C.axes}"/>`);
+        if (axes.some((a) => !a.toward)) g.push(`<circle cx="0" cy="0" r="${n2(sw * (isCorner ? 1.2 : 1.05))}" fill="${C.axes}"/>`);
         layers.axes.push(`<g data-triad-x="${n2(ox)}" data-triad-y="${n2(oy)}" transform="translate(${n2(ox)},${n2(oy)}) scale(${n2(k)})">${g.join('')}</g>`);
-        triadBox = { l: ox + box.l, r: ox + box.r, t: oy + box.t, b: oy + box.b };
+        triadBox = { l: ox + finalBox.l * k, r: ox + finalBox.r * k, t: oy + finalBox.t * k, b: oy + finalBox.b * k };
         ink.push([triadBox.l, triadBox.t], [triadBox.r, triadBox.b]);
         core = boundsOf(ink);
     }
