@@ -689,11 +689,11 @@
                     <div class="fig-subtabs" id="figSubtabs" role="tablist" aria-label="SVG-Einstellungen">
                         <button type="button" class="fig-subtab active" data-fsub="content" role="tab" aria-selected="true">
                             <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-                            <span>Inhalt</span>
+                            <span>Aufbau</span>
                         </button>
-                        <button type="button" class="fig-subtab" data-fsub="sweep" role="tab" aria-selected="false">
+                        <button type="button" class="fig-subtab" data-fsub="field" role="tab" aria-selected="false">
                             <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
-                            <span>Sweep</span>
+                            <span>Feld &amp; Sweep</span>
                             <span class="fig-subtab-dot" id="figSweepBadge" hidden></span>
                         </button>
                         <button type="button" class="fig-subtab" data-fsub="style" role="tab" aria-selected="false">
@@ -703,7 +703,7 @@
                     </div>
 
                     <div class="fig-inspector-body">
-                        <!-- Sub-tab 1: Inhalt -->
+                        <!-- Sub-tab 1: Aufbau (Perspektive, Probe/Schichten, Antennen & Welle, Teilbild) -->
                         <div class="fig-subpanel" data-fsubpanel="content">
                             <div class="fig-section">
                                 <div class="fig-section-title">Perspektive</div>
@@ -715,27 +715,103 @@
                             </div>
 
                             <div class="fig-section">
-                                <div class="fig-section-title">Elemente</div>
+                                <div class="fig-section-head">
+                                    <div class="fig-section-title">Probe &amp; Schichten</div>
+                                    <div class="fig-layer-actions">
+                                        <button type="button" class="fig-mini-btn" id="btnFigStackPreset" title="2-Schicht-Beispiel (ZnO auf α-Fe₂O₃) laden">ZnO / α-Fe₂O₃</button>
+                                        <button type="button" class="fig-mini-btn fig-mini-btn-accent" id="btnFigAddLayer" title="Neue Schicht zum Probenstapel hinzufügen">+ Schicht</button>
+                                    </div>
+                                </div>
+                                <div class="fig-layers-list" id="figLayersList"></div>
+                            </div>
+
+                            <div class="fig-section">
+                                <div class="fig-section-title">Antennen &amp; Welle</div>
                                 <div class="fig-chip-toggles">
                                     <label class="fig-chip-toggle"><input type="checkbox" data-fopt="showAntenna" /><span>Antennen</span></label>
                                     <label class="fig-chip-toggle"><input type="checkbox" data-fopt="showWave" /><span>Welle k̂</span></label>
-                                    <label class="fig-chip-toggle"><input type="checkbox" data-fopt="showAxes" /><span>Kristallachsen</span></label>
-                                    <label class="fig-chip-toggle"><input type="checkbox" data-fopt="showCAxis" /><span>c-Achse</span></label>
-                                    <label class="fig-chip-toggle"><input type="checkbox" data-fopt="showMoment" /><span>Moment m̂</span></label>
-                                    <label class="fig-chip-toggle" title="Beschriftungen als $\mathbf{B}$, $\varphi$ … für Inkscape PDF+LaTeX (pdf_tex)"><input type="checkbox" data-fopt="latex" /><span>LaTeX-Labels</span></label>
+                                    <label class="fig-chip-toggle"><input type="checkbox" data-fs="effects.extrude" /><span>3D-Antennen</span></label>
+                                    <label class="fig-chip-toggle"><input type="checkbox" data-fs="effects.waveLine" /><span>Sinuswelle</span></label>
                                 </div>
                                 <div class="fig-subrow" id="figDevicesRow">
-                                    <span class="fig-inline-label">Antennen-Paar</span>
-                                    <div class="segmented-control seg-xs fig-seg" data-fseg="devices" role="group" aria-label="Antennen">
-                                        <button type="button" class="seg-btn" data-val="pair" title="Sender und Empfänger wie im Setup">Paar</button>
-                                        <button type="button" class="seg-btn" data-val="single" title="Nur Sender">Einzeln</button>
-                                        <button type="button" class="seg-btn" data-val="IDT-CPW" title="Sender IDT, Empfänger Antenne">IDT→CPW</button>
-                                        <button type="button" class="seg-btn" data-val="CPW-IDT" title="Sender Antenne, Empfänger IDT">CPW→IDT</button>
+                                    <span class="fig-inline-label">Antennen-Typ</span>
+                                    <div class="segmented-control seg-xs fig-seg" data-fseg="deviceTypeOverride" role="group" aria-label="Antennen-Typ">
+                                        <button type="button" class="seg-btn" data-val="auto" title="Antennen-Typ aus dem Haupt-Setup übernehmen">Wie Setup</button>
+                                        <button type="button" class="seg-btn" data-val="IDT" title="Interdigitalwandler (SAW)">IDT</button>
+                                        <button type="button" class="seg-btn" data-val="CPW" title="Koplanar-Wellenleiter (Spinwellen)">CPW</button>
                                     </div>
+                                    <span class="fig-inline-label" style="margin-top: 6px;">Anordnung</span>
+                                    <div class="segmented-control seg-xs fig-seg" data-fseg="devices" role="group" aria-label="Antennen">
+                                        <button type="button" class="seg-btn" data-val="pair" title="Sender und Empfänger">Paar</button>
+                                        <button type="button" class="seg-btn" data-val="single" title="Nur Sender">Einzeln</button>
+                                        <button type="button" class="seg-btn" data-val="IDT-CPW" title="Sender IDT, Empfänger CPW">IDT→CPW</button>
+                                        <button type="button" class="seg-btn" data-val="CPW-IDT" title="Sender CPW, Empfänger IDT">CPW→IDT</button>
+                                    </div>
+                                    <div class="fig-chip-toggles fig-dev-extras">
+                                        <label class="fig-chip-toggle" id="figCommonGroundChip" title="Nur für IDT-Paare: verbindet die vorderen Sammelschienen + Masse-Symbol (GND)"><input type="checkbox" data-fopt="commonGround" /><span>Gemeinsame Masse (nur IDT)</span></label>
+                                        <label class="fig-chip-toggle" title="Kontaktpunkte und Port-Beschriftungen P1 / P2"><input type="checkbox" data-fopt="showPorts" /><span>Ports (P1/P2)</span></label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="fig-section">
+                                <div class="fig-section-title">Teilbild-Label</div>
+                                <div class="fig-panel-bar">
+                                    <div class="fig-quick-pills" id="figPanelChips" role="group" aria-label="Teilbild Schnellwahl">
+                                        <button type="button" class="fig-pill" data-panel="">Keins</button>
+                                        <button type="button" class="fig-pill" data-panel="(a)">(a)</button>
+                                        <button type="button" class="fig-pill" data-panel="(b)">(b)</button>
+                                        <button type="button" class="fig-pill" data-panel="(c)">(c)</button>
+                                        <button type="button" class="fig-pill" data-panel="(d)">(d)</button>
+                                    </div>
+                                    <input type="text" id="figPanel" class="input-text fig-panel-input" data-fopt="panel" placeholder="eig." maxlength="8" title="Eigener Buchstabe oben links" />
+                                </div>
+                            </div>
+
+                            <div class="fig-step-nav">
+                                <span></span>
+                                <button type="button" class="fig-step-btn" data-goto-fsub="field">Weiter: Feld &amp; Sweep →</button>
+                            </div>
+                        </div>
+
+                        <!-- Sub-tab 2: Feld & Sweep -->
+                        <div class="fig-subpanel hidden" data-fsubpanel="field">
+                            <div class="fig-section">
+                                <div class="fig-section-title">Magnetfeld &amp; Winkel</div>
+                                <div class="fig-row-2">
+                                    <span class="fig-inline-label" id="figFieldPlaceRow">Position</span>
+                                    <div class="segmented-control seg-xs fig-seg" data-fseg="fieldPlacement" role="group" aria-label="Position Magnetfeld">
+                                        <button type="button" class="seg-btn" data-val="sample" title="Feldpfeil und Winkel direkt auf der Probe">Auf Probe</button>
+                                        <button type="button" class="seg-btn" data-val="axes" title="Feldpfeil, Winkel und Referenzebene im Koordinatenkreuz">Im Koordinatenkreuz</button>
+                                    </div>
+                                    <span class="fig-inline-label">Winkel</span>
+                                    <div class="segmented-control seg-xs fig-seg" data-fseg="angleLabels" role="group" aria-label="Winkel">
+                                        <button type="button" class="seg-btn" data-val="value">30°</button>
+                                        <button type="button" class="seg-btn" data-val="symbol">φ</button>
+                                        <button type="button" class="seg-btn" data-val="both">φ = 30°</button>
+                                    </div>
+                                    <span class="fig-inline-label">Referenz</span>
+                                    <div class="segmented-control seg-xs fig-seg" data-fseg="angleRef" role="group" aria-label="Feldwinkel ab">
+                                        <button type="button" class="seg-btn" data-val="wave">Welle k̂</button>
+                                        <button type="button" class="seg-btn" data-val="edge">0°-Kante</button>
+                                    </div>
+                                </div>
+                                <div class="fig-chip-toggles fig-dev-extras">
+                                    <label class="fig-chip-toggle"><input type="checkbox" data-fopt="showMoment" /><span>Moment m̂</span></label>
+                                    <label class="fig-chip-toggle"><input type="checkbox" data-fs="effects.angleFill" /><span>Winkelflächen</span></label>
+                                    <label class="fig-chip-toggle" title="Beschriftungen als $\mathbf{B}$, $\varphi$ … für Inkscape PDF+LaTeX (pdf_tex)"><input type="checkbox" data-fopt="latex" /><span>LaTeX-Labels</span></label>
+                                </div>
+                            </div>
+
+                            <div class="fig-section">
+                                <div class="fig-section-title">Koordinatenkreuz</div>
+                                <div class="fig-chip-toggles">
+                                    <label class="fig-chip-toggle"><input type="checkbox" data-fopt="showAxes" /><span>Kristallachsen</span></label>
+                                    <label class="fig-chip-toggle"><input type="checkbox" data-fopt="showCAxis" /><span>c-Achse</span></label>
                                 </div>
                                 <div class="fig-subrow fig-axes-pos-row" id="figAxesPosRow">
                                     <div class="fig-axes-pos-info">
-                                        <span class="fig-inline-label">Koordinatenkreuz</span>
+                                        <span class="fig-inline-label">Position</span>
                                         <span class="fig-axes-pos-hint" id="figAxesPosHint">Im Bild frei ziehbar</span>
                                     </div>
                                     <div class="fig-axes-pos-controls">
@@ -756,41 +832,7 @@
                             </div>
 
                             <div class="fig-section">
-                                <div class="fig-section-title">Winkel &amp; Beschriftung</div>
-                                <div class="fig-row-2">
-                                    <span class="fig-inline-label">Anzeige</span>
-                                    <div class="segmented-control seg-xs fig-seg" data-fseg="angleLabels" role="group" aria-label="Winkel">
-                                        <button type="button" class="seg-btn" data-val="value">30°</button>
-                                        <button type="button" class="seg-btn" data-val="symbol">φ</button>
-                                        <button type="button" class="seg-btn" data-val="both">φ = 30°</button>
-                                    </div>
-                                    <span class="fig-inline-label">Referenz</span>
-                                    <div class="segmented-control seg-xs fig-seg" data-fseg="angleRef" role="group" aria-label="Feldwinkel ab">
-                                        <button type="button" class="seg-btn" data-val="wave">Welle k̂</button>
-                                        <button type="button" class="seg-btn" data-val="edge">0°-Kante</button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="fig-section">
-                                <div class="fig-section-title">Teilbild-Label</div>
-                                <div class="fig-panel-bar">
-                                    <div class="fig-quick-pills" id="figPanelChips" role="group" aria-label="Teilbild Schnellwahl">
-                                        <button type="button" class="fig-pill" data-panel="">Keins</button>
-                                        <button type="button" class="fig-pill" data-panel="(a)">(a)</button>
-                                        <button type="button" class="fig-pill" data-panel="(b)">(b)</button>
-                                        <button type="button" class="fig-pill" data-panel="(c)">(c)</button>
-                                        <button type="button" class="fig-pill" data-panel="(d)">(d)</button>
-                                    </div>
-                                    <input type="text" id="figPanel" class="input-text fig-panel-input" data-fopt="panel" placeholder="eig." maxlength="8" title="Eigener Buchstabe oben links" />
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Sub-tab 2: Sweep -->
-                        <div class="fig-subpanel hidden" data-fsubpanel="sweep">
-                            <div class="fig-section">
-                                <div class="fig-section-title">Sweep-Typ</div>
+                                <div class="fig-section-title">Sweep</div>
                                 <div class="segmented-control seg-xs fig-seg" data-fseg="sweep" role="group" aria-label="Sweep">
                                     <button type="button" class="seg-btn" data-val="none">Statisch</button>
                                     <button type="button" class="seg-btn" data-val="angle">Winkel-Drehung</button>
@@ -883,6 +925,11 @@
                                     </div>
                                 </div>
                             </div>
+
+                            <div class="fig-step-nav">
+                                <button type="button" class="fig-step-btn fig-step-btn-back" data-goto-fsub="content">← Aufbau</button>
+                                <button type="button" class="fig-step-btn" data-goto-fsub="style">Weiter: Stil →</button>
+                            </div>
                         </div>
 
                         <!-- Sub-tab 3: Stil -->
@@ -893,82 +940,92 @@
                             </div>
 
                             <div class="fig-section">
-                                <div class="fig-section-title">Darstellung</div>
-                                <div class="fig-chip-toggles fig-chip-toggles-3">
-                                    <label class="fig-chip-toggle"><input type="checkbox" data-fs="effects.extrude" /><span>3D-Antennen</span></label>
-                                    <label class="fig-chip-toggle"><input type="checkbox" data-fs="effects.angleFill" /><span>Winkelflächen</span></label>
-                                    <label class="fig-chip-toggle"><input type="checkbox" data-fs="effects.waveLine" /><span>Sinuswelle</span></label>
-                                </div>
-                            </div>
-
-                            <div class="fig-section">
-                                <div class="fig-section-title">Druckgröße &amp; Vektoren</div>
-                                <div class="fig-size-bar">
-                                    <div class="fig-quick-pills" id="figWidthChips">
-                                        <button type="button" class="fig-pill" data-width="65">65 mm</button>
-                                        <button type="button" class="fig-pill" data-width="85">85 mm</button>
-                                        <button type="button" class="fig-pill" data-width="120">120 mm</button>
+                                <div class="fig-section-title">Druckgröße &amp; Typografie</div>
+                                <div class="fig-size-card">
+                                    <div class="fig-size-bar">
+                                        <div class="fig-quick-pills" id="figWidthChips">
+                                            <button type="button" class="fig-pill" data-width="65">65 mm</button>
+                                            <button type="button" class="fig-pill" data-width="85">85 mm</button>
+                                            <button type="button" class="fig-pill" data-width="120">120 mm</button>
+                                        </div>
+                                        <div class="num-unit fig-width-input" title="Breite der gezeichneten Probe"><input type="number" min="30" step="5" data-fs="widthMm" aria-label="Probenbreite in mm" /><span>mm</span></div>
                                     </div>
-                                    <div class="num-unit fig-width-input" title="Breite der gezeichneten Probe"><input type="number" min="30" step="5" data-fs="widthMm" aria-label="Probenbreite in mm" /><span>mm</span></div>
-                                </div>
-                                <div class="fig-num-grid" style="margin-top: 8px;">
-                                    <label>Schrift (pt)<input type="number" min="5" step="0.5" data-fs="fontSizePt" /></label>
-                                    <label>Vektoren<select data-fs="vectorStyle">
-                                        <option value="bold">fett</option>
-                                        <option value="hat">Hut</option>
-                                        <option value="arrow">Pfeil</option>
-                                        <option value="none">schlicht</option>
-                                    </select></label>
+                                    <div class="fig-typo-row">
+                                        <label><span>Schrift</span><div class="num-unit"><input type="number" min="5" step="0.5" data-fs="fontSizePt" /><span>pt</span></div></label>
+                                        <label><span>Vektoren</span><select data-fs="vectorStyle">
+                                            <option value="bold">fett</option>
+                                            <option value="hat">Hut</option>
+                                            <option value="arrow">Pfeil</option>
+                                            <option value="none">schlicht</option>
+                                        </select></label>
+                                    </div>
                                 </div>
                             </div>
 
-                            <details class="more-details fig-style-editor">
-                                <summary>Farben, Linien, Symbole &amp; Speichern</summary>
+                            <details class="fig-style-editor">
+                                <summary class="fig-style-editor-summary">
+                                    <span>Farben, Linien, Symbole &amp; Speichern</span>
+                                    <span class="fig-chevron" aria-hidden="true">▾</span>
+                                </summary>
                                 <div class="fig-style-body">
-                                    <div class="fig-sub">Farben</div>
-                                    <div class="fig-color-grid">
-                                        <label><input type="color" data-fs="colors.sample" /> Probe</label>
-                                        <label><input type="color" data-fs="colors.antenna" /> Antenne</label>
-                                        <label><input type="color" data-fs="colors.field" /> Feld</label>
-                                        <label><input type="color" data-fs="colors.wave" /> Welle</label>
-                                        <label><input type="color" data-fs="colors.angle" /> Winkel</label>
-                                        <label><input type="color" data-fs="colors.axes" /> Achsen</label>
-                                        <label><input type="color" data-fs="colors.moment" /> m̂</label>
-                                        <label><input type="color" data-fs="colors.text" /> Text</label>
-                                        <label><input type="color" data-fs="colors.background" /> Hintergrund</label>
-                                        <label><input type="checkbox" id="figBgNone" /> transparent</label>
+                                    <div class="fig-adv-card">
+                                        <div class="fig-sub">Farben</div>
+                                        <div class="fig-color-grid">
+                                            <label><input type="color" data-fs="colors.sample" /><span>Probe</span></label>
+                                            <label><input type="color" data-fs="colors.antenna" /><span>Antenne</span></label>
+                                            <label><input type="color" data-fs="colors.field" /><span>Feld</span></label>
+                                            <label><input type="color" data-fs="colors.wave" /><span>Welle</span></label>
+                                            <label><input type="color" data-fs="colors.angle" /><span>Winkel</span></label>
+                                            <label><input type="color" data-fs="colors.axes" /><span>Achsen</span></label>
+                                            <label><input type="color" data-fs="colors.moment" /><span>Moment m̂</span></label>
+                                            <label><input type="color" data-fs="colors.text" /><span>Text</span></label>
+                                            <label><input type="color" data-fs="colors.background" /><span>Hintergrund</span></label>
+                                            <label class="fig-bg-trans"><input type="checkbox" id="figBgNone" /><span>Transparent</span></label>
+                                        </div>
                                     </div>
-                                    <div class="fig-sub">Linien (pt) &amp; Geometrie</div>
-                                    <div class="fig-num-grid">
-                                        <label>Feld<input type="number" min="0" step="0.1" data-fs="lines.field" /></label>
-                                        <label>Welle<input type="number" min="0" step="0.1" data-fs="lines.wave" /></label>
-                                        <label>Bögen<input type="number" min="0" step="0.1" data-fs="lines.arc" /></label>
-                                        <label>Achsen<input type="number" min="0" step="0.1" data-fs="lines.axes" /></label>
-                                        <label>Umriss<input type="number" min="0" step="0.1" data-fs="lines.outline" /></label>
-                                        <label>Hilfslinien<input type="number" min="0" step="0.1" data-fs="lines.guide" /></label>
-                                        <label>Spitze<input type="number" min="0" step="0.5" data-fs="arrowHeadPt" /></label>
-                                        <label>Probendicke<input type="number" min="0" step="0.02" data-fs="sampleThickness" /></label>
-                                        <label class="wide">Schriftart<input type="text" data-fs="fontFamily" /></label>
+                                    <div class="fig-adv-card">
+                                        <div class="fig-sub">Linien (pt) &amp; Geometrie</div>
+                                        <div class="fig-num-grid">
+                                            <label><span>Feld</span><input type="number" min="0" step="0.1" data-fs="lines.field" /></label>
+                                            <label><span>Welle</span><input type="number" min="0" step="0.1" data-fs="lines.wave" /></label>
+                                            <label><span>Bögen</span><input type="number" min="0" step="0.1" data-fs="lines.arc" /></label>
+                                            <label><span>Achsen</span><input type="number" min="0" step="0.1" data-fs="lines.axes" /></label>
+                                            <label><span>Umriss</span><input type="number" min="0" step="0.1" data-fs="lines.outline" /></label>
+                                            <label><span>Hilfslinien</span><input type="number" min="0" step="0.1" data-fs="lines.guide" /></label>
+                                            <label><span>Spitze</span><input type="number" min="0" step="0.5" data-fs="arrowHeadPt" /></label>
+                                            <label><span>Probendicke</span><input type="number" min="0" step="0.02" data-fs="sampleThickness" /></label>
+                                            <label class="wide"><span>Schriftart</span><input type="text" data-fs="fontFamily" /></label>
+                                        </div>
                                     </div>
-                                    <div class="fig-sub">Symbole</div>
-                                    <div class="fig-sym-grid">
-                                        <label title="Feld"><input type="text" data-fs="symbols.field" /></label>
-                                        <label title="Welle"><input type="text" data-fs="symbols.wave" /></label>
-                                        <label title="Moment"><input type="text" data-fs="symbols.moment" /></label>
-                                        <label title="Winkel in der Ebene"><input type="text" data-fs="symbols.phi" /></label>
-                                        <label title="Winkel aus der Ebene"><input type="text" data-fs="symbols.theta" /></label>
-                                        <label title="Antennenwinkel"><input type="text" data-fs="symbols.dev" /></label>
+                                    <div class="fig-adv-card">
+                                        <div class="fig-sub">Symbole</div>
+                                        <div class="fig-sym-grid">
+                                            <label><span>Feld</span><input type="text" data-fs="symbols.field" /></label>
+                                            <label><span>Welle</span><input type="text" data-fs="symbols.wave" /></label>
+                                            <label><span>Moment</span><input type="text" data-fs="symbols.moment" /></label>
+                                            <label><span>IP</span><input type="text" data-fs="symbols.phi" /></label>
+                                            <label><span>OOP</span><input type="text" data-fs="symbols.theta" /></label>
+                                            <label><span>Dev</span><input type="text" data-fs="symbols.dev" /></label>
+                                        </div>
                                     </div>
-                                    <div class="save-preset-row">
-                                        <input type="text" id="figStyleName" class="input-text" placeholder="Als eigene Vorlage speichern…" />
-                                        <button type="button" id="btnFigStyleSave" class="btn btn-xs btn-secondary">Speichern</button>
-                                    </div>
-                                    <div class="fig-style-io">
-                                        <button type="button" id="btnFigStyleCopy" class="btn btn-xs btn-ghost" title="Stil als JSON in die Zwischenablage">JSON kopieren</button>
-                                        <button type="button" id="btnFigStylePaste" class="btn btn-xs btn-ghost" title="Stil-JSON aus der Zwischenablage übernehmen">JSON einfügen</button>
+                                    <div class="fig-adv-card">
+                                        <div class="fig-sub">Eigene Vorlage &amp; JSON</div>
+                                        <div class="save-preset-row">
+                                            <input type="text" id="figStyleName" class="input-text" placeholder="Als eigene Vorlage speichern…" />
+                                            <button type="button" id="btnFigStyleSave" class="btn btn-xs btn-secondary">Speichern</button>
+                                        </div>
+                                        <div class="fig-style-io">
+                                            <button type="button" id="btnFigStyleCopy" class="btn btn-xs btn-ghost" title="Stil als JSON in die Zwischenablage">JSON kopieren</button>
+                                            <button type="button" id="btnFigStylePaste" class="btn btn-xs btn-ghost" title="Stil-JSON aus der Zwischenablage übernehmen">JSON einfügen</button>
+                                        </div>
                                     </div>
                                 </div>
                             </details>
+
+                            <div class="fig-step-nav">
+                                <button type="button" class="fig-step-btn fig-step-btn-back" data-goto-fsub="field">← Feld &amp; Sweep</button>
+                                <span></span>
+                            </div>
                         </div>
                     </div>
                 </div>

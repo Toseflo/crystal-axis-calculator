@@ -1693,6 +1693,14 @@ function loadFigureSettings() {
         const s = JSON.parse(localStorage.getItem(FIGURE_STORAGE_KEY) || 'null');
         if (!s) return;
         figure.options = { ...DEFAULT_FIGURE_OPTIONS, ...(s.options || {}) };
+        if (!figure.options._v2CleanDefaults) {
+            figure.options.commonGround = false;
+            figure.options.showPorts = false;
+            figure.options.sampleStack = false;
+            figure.options.sampleLayers = [];
+            figure.options.fieldPlacement = 'sample';
+            figure.options._v2CleanDefaults = true;
+        }
         FIGURE_PER_FIGURE_OPTIONS.forEach((k) => (figure.options[k] = DEFAULT_FIGURE_OPTIONS[k]));
         figure.saved = s.saved && typeof s.saved === 'object' ? s.saved : {};
         const styleAliases = { Klassisch: 'Standard', 'Hämatit': 'Farbig (Flat)' };
@@ -1749,12 +1757,14 @@ function renderFigStyleCards() {
 
         const sw = document.createElement('div');
         sw.className = 'fig-style-swatches';
-        [
+        const swatchList = [
             [st.colors.sample, 'fig-swatch fig-swatch-slab'],
+            ...(st.colors.substrate ? [[st.colors.substrate, 'fig-swatch']] : []),
             [st.colors.antenna, 'fig-swatch'],
             [st.colors.field, 'fig-swatch'],
             [st.colors.wave, 'fig-swatch']
-        ].forEach(([col, cls]) => {
+        ];
+        swatchList.forEach(([col, cls]) => {
             const d = document.createElement('span');
             d.className = cls;
             d.style.background = col;
@@ -1762,6 +1772,13 @@ function renderFigStyleCards() {
         });
 
         btn.append(top, sw);
+        if (st.credit) {
+            const cr = document.createElement('span');
+            cr.className = 'fig-style-card-credit';
+            cr.textContent = st.credit;
+            cr.title = 'Layout-Stil inspiriert von Katharina Lasinger';
+            btn.append(cr);
+        }
         if (isUser) {
             const del = document.createElement('span');
             del.className = 'fig-style-card-del';
@@ -1888,6 +1905,22 @@ function syncFigureControls() {
     const devRow = document.getElementById('figDevicesRow');
     if (devRow) devRow.classList.toggle('is-disabled', !figure.options.showAntenna);
 
+    // Show layer-label inputs only when heterostructure stack is enabled
+    renderFigLayersList();
+
+    // Disable common-ground toggle when devices are not an IDT-IDT pair
+    const cgChip = document.getElementById('figCommonGroundChip');
+    if (cgChip) {
+        const ov = figure.options.deviceTypeOverride;
+        const ownIdt = ov === 'IDT' ? true : ov === 'CPW' ? false : getActiveSetup().deviceType === 'IDT';
+        const isIdtPair = figure.options.showAntenna && figure.options.devices === 'pair' && ownIdt;
+        cgChip.classList.toggle('is-disabled', !isIdtPair);
+    }
+
+    // Disable field-in-axes row when axes are hidden
+    const fieldPlaceRow = document.getElementById('figFieldPlaceRow');
+    if (fieldPlaceRow) fieldPlaceRow.classList.toggle('is-disabled', !figure.options.showAxes);
+
     // Sync coordinate triad 3x3 position grid + crystal-corner anchor button
     const axesRow = document.getElementById('figAxesPosRow');
     if (axesRow) axesRow.classList.toggle('is-disabled', !figure.options.showAxes);
@@ -1923,6 +1956,73 @@ function syncFigureControls() {
     document.querySelectorAll('#figWidthChips .fig-pill').forEach((b) => b.classList.toggle('active', Number(b.dataset.width) === curWidth));
 
     renderFigStyleCards();
+}
+
+function renderFigLayersList() {
+    const host = document.getElementById('figLayersList');
+    if (!host) return;
+    const layers = Array.isArray(figure.options.sampleLayers) ? figure.options.sampleLayers : [];
+    if (!layers.length) {
+        host.innerHTML = '<div class="fig-layers-empty">Einfache Probe (Standard) — klicke <strong>+ Schicht</strong> für mehrschichtige Proben.</div>';
+        return;
+    }
+    const nodes = layers.map((layer, idx) => {
+        const row = document.createElement('div');
+        row.className = 'fig-layer-row';
+        row.dataset.layerIdx = String(idx);
+
+        const col = document.createElement('input');
+        col.type = 'color';
+        col.value = layer.color || '#e8eff4';
+        col.title = 'Schichtfarbe';
+        col.addEventListener('input', () => {
+            figure.options.sampleLayers[idx].color = col.value;
+            saveFigureSettings();
+            refreshSvgPreview();
+        });
+
+        const lbl = document.createElement('input');
+        lbl.type = 'text';
+        lbl.value = layer.label || '';
+        lbl.placeholder = idx === 0 ? 'Deckschicht (z. B. ZnO)' : 'Schichtname';
+        lbl.addEventListener('input', () => {
+            figure.options.sampleLayers[idx].label = lbl.value;
+            saveFigureSettings();
+            refreshSvgPreview();
+        });
+
+        const th = document.createElement('input');
+        th.type = 'number';
+        th.min = '0.08';
+        th.max = '1.5';
+        th.step = '0.04';
+        th.value = String(layer.thickness ?? 0.24);
+        th.title = 'Relative Schichtdicke';
+        th.addEventListener('input', () => {
+            const v = Number(th.value);
+            if (!Number.isFinite(v) || v <= 0) return;
+            figure.options.sampleLayers[idx].thickness = v;
+            saveFigureSettings();
+            refreshSvgPreview();
+        });
+
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'fig-layer-del';
+        del.title = 'Schicht entfernen';
+        del.textContent = '✕';
+        del.addEventListener('click', () => {
+            figure.options.sampleLayers.splice(idx, 1);
+            figure.options.sampleStack = figure.options.sampleLayers.length > 0;
+            syncFigureControls();
+            saveFigureSettings();
+            refreshSvgPreview();
+        });
+
+        row.append(col, lbl, th, del);
+        return row;
+    });
+    host.replaceChildren(...nodes);
 }
 
 // Sweep panels, dial, sliders and quick chips
@@ -2012,9 +2112,17 @@ function bindFigureControls() {
                 b.setAttribute('aria-selected', on ? 'true' : 'false');
             });
             document.querySelectorAll('[data-fsubpanel]').forEach((p) => p.classList.toggle('hidden', p.dataset.fsubpanel !== target));
-            if (target === 'sweep') updateSweepControls(getActiveSetup());
+            const body = document.querySelector('.fig-inspector-body');
+            if (body) body.scrollTop = 0;
+            if (target === 'field' || target === 'sweep') updateSweepControls(getActiveSetup());
         });
     }
+    document.querySelectorAll('[data-goto-fsub]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const tab = document.querySelector(`#figSubtabs .fig-subtab[data-fsub="${btn.dataset.gotoFsub}"]`);
+            if (tab) tab.click();
+        });
+    });
 
     const setOption = (key, value) => {
         if (key === 'sweep' && value === figure.options.sweep) return;
@@ -2042,6 +2150,38 @@ function bindFigureControls() {
     document.querySelectorAll('[data-fquick-sweep]').forEach((btn) =>
         btn.addEventListener('click', () => setOption('sweep', btn.dataset.fquickSweep))
     );
+
+    // Dynamic sample layers (+ Schicht & ZnO / α-Fe₂O₃ quick preset)
+    const addLayerBtn = document.getElementById('btnFigAddLayer');
+    if (addLayerBtn) {
+        addLayerBtn.addEventListener('click', () => {
+            if (!Array.isArray(figure.options.sampleLayers)) figure.options.sampleLayers = [];
+            const palette = ['#e8eff4', '#19313d', '#cbd5e1', '#334155', '#94a3b8'];
+            const idx = figure.options.sampleLayers.length;
+            figure.options.sampleLayers.push({
+                label: idx === 0 ? 'Deckschicht' : idx === 1 ? 'Substrat' : `Schicht ${idx + 1}`,
+                color: palette[idx % palette.length],
+                thickness: idx === 1 ? 0.42 : 0.22
+            });
+            figure.options.sampleStack = true;
+            syncFigureControls();
+            saveFigureSettings();
+            refreshSvgPreview();
+        });
+    }
+    const stackPresetBtn = document.getElementById('btnFigStackPreset');
+    if (stackPresetBtn) {
+        stackPresetBtn.addEventListener('click', () => {
+            figure.options.sampleLayers = [
+                { label: 'ZnO (920 nm)', color: '#e8eff4', thickness: 0.24 },
+                { label: 'α-Fe₂O₃ (bulk)', color: '#19313d', thickness: 0.44 }
+            ];
+            figure.options.sampleStack = true;
+            syncFigureControls();
+            saveFigureSettings();
+            refreshSvgPreview();
+        });
+    }
 
     // Panel letter quick chips
     const panelChips = document.getElementById('figPanelChips');

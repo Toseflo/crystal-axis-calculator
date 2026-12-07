@@ -1659,17 +1659,23 @@ body.theme-light .canvas-pill-btn {
 }
 
 /* ==========================================================================
-   SVG EXPORT STUDIO: fixed 2-pane layout (3-tab inspector + sticky stage)
+   SVG EXPORT STUDIO: fixed 2-pane layout (4-tab inspector + sticky stage)
    ========================================================================== */
+#exportModal .modal-content {
+    width: min(1260px, 95vw);
+    max-width: min(1260px, 95vw);
+    height: min(880px, 92vh);
+    max-height: 92vh;
+}
 .fig-studio {
     display: grid;
-    grid-template-columns: 370px 1fr;
+    grid-template-columns: 420px 1fr;
     gap: 18px;
     padding: 14px 18px 16px;
     overflow: hidden;
     min-height: 0;
 }
-@media (max-width: 880px) {
+@media (max-width: 960px) {
     .fig-studio {
         grid-template-columns: 1fr;
         overflow-y: auto;
@@ -1687,9 +1693,9 @@ body.theme-light .canvas-pill-btn {
 .fig-subtabs {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 4px;
-    padding: 6px;
-    background: rgba(9, 13, 22, 0.55);
+    gap: 6px;
+    padding: 8px 8px 0;
+    background: rgba(9, 13, 22, 0.72);
     border-bottom: 1px solid var(--border-color);
 }
 .fig-subtab {
@@ -1698,25 +1704,28 @@ body.theme-light .canvas-pill-btn {
     align-items: center;
     justify-content: center;
     gap: 6px;
-    padding: 7px 8px;
+    padding: 8px 8px 9px;
     border: 1px solid transparent;
-    border-radius: 7px;
-    background: transparent;
+    border-bottom: 2px solid transparent;
+    border-radius: 8px 8px 0 0;
+    background: rgba(255, 255, 255, 0.03);
     color: var(--text-secondary);
     font-size: 12.5px;
     font-weight: 600;
+    white-space: nowrap;
     cursor: pointer;
     transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 .fig-subtab:hover {
     color: var(--text-primary);
-    background: rgba(255, 255, 255, 0.04);
+    background: rgba(255, 255, 255, 0.07);
 }
 .fig-subtab.active {
-    background: var(--bg-panel);
-    color: var(--text-primary);
-    border-color: rgba(59, 130, 246, 0.45);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+    background: rgba(59, 130, 246, 0.14);
+    color: #e2e8f0;
+    border-color: rgba(59, 130, 246, 0.3);
+    border-bottom: 2px solid #3b82f6;
+    box-shadow: 0 -1px 8px rgba(59, 130, 246, 0.15);
 }
 .fig-subtab .ui-icon {
     width: 14px;
@@ -1739,6 +1748,7 @@ body.theme-light .canvas-pill-btn {
     display: flex;
     flex-direction: column;
     gap: 14px;
+    min-height: 100%;
 }
 .fig-section {
     display: flex;
@@ -1932,6 +1942,372 @@ body.theme-light .canvas-pill-btn {
 .fig-reset-labels-btn:hover {
     background: rgba(59, 130, 246, 0.28);
     border-color: rgba(59, 130, 246, 0.85);
+}
+.fig-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.fig-layer-actions {
+    display: flex;
+    gap: 5px;
+}
+.fig-mini-btn {
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-input);
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+.fig-mini-btn:hover {
+    color: var(--text-primary);
+    border-color: rgba(148, 163, 184, 0.5);
+}
+.fig-mini-btn-accent {
+    background: rgba(59, 130, 246, 0.15);
+    border-color: rgba(59, 130, 246, 0.45);
+    color: #93c5fd;
+}
+.fig-mini-btn-accent:hover {
+    background: rgba(59, 130, 246, 0.26);
+    border-color: rgba(59, 130, 246, 0.75);
+    color: #dbeafe;
+}
+.fig-layers-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.fig-layers-empty {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: rgba(15, 23, 42, 0.45);
+    border: 1px dashed rgba(148, 163, 184, 0.22);
+}
+.fig-layer-row {
+    display: grid;
+    grid-template-columns: 28px 1fr 56px 24px;
+    gap: 5px;
+    align-items: center;
+}
+.fig-layer-row input[type='color'] {
+    width: 28px;
+    height: 26px;
+    padding: 2px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-input);
+    cursor: pointer;
+}
+.fig-layer-row input[type='text'],
+.fig-layer-row input[type='number'] {
+    width: 100%;
+    height: 26px;
+    padding: 0 7px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-input);
+    color: var(--text-primary);
+    font-size: 11.5px;
+}
+.fig-layer-del {
+    width: 24px;
+    height: 26px;
+    padding: 0;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+    cursor: pointer;
+}
+.fig-layer-del:hover {
+    color: #f87171;
+    background: rgba(239, 68, 68, 0.12);
+}
+.fig-size-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.5);
+    border: 1px solid var(--border-color);
+}
+.fig-size-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.fig-width-input {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 8px 0 4px;
+    height: 28px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-input);
+}
+.fig-width-input input {
+    width: 44px;
+    border: none;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: right;
+    outline: none;
+}
+.fig-width-input span {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+.fig-typo-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+.fig-typo-row label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+}
+.fig-typo-row .num-unit {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 7px 0 4px;
+    height: 26px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-input);
+}
+.fig-typo-row .num-unit input {
+    width: 38px;
+    border: none;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 12px;
+    text-align: right;
+    outline: none;
+}
+.fig-typo-row .num-unit span {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+.fig-typo-row select {
+    height: 26px;
+    padding: 0 6px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-input);
+    color: var(--text-primary);
+    font-size: 11.5px;
+}
+.fig-style-editor {
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.45);
+    overflow: hidden;
+}
+.fig-style-editor-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+    background: rgba(30, 41, 59, 0.55);
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+    transition: background 0.12s;
+}
+.fig-style-editor-summary::-webkit-details-marker {
+    display: none;
+}
+.fig-style-editor-summary:hover {
+    background: rgba(30, 41, 59, 0.85);
+}
+.fig-style-editor[open] .fig-chevron {
+    transform: rotate(180deg);
+}
+.fig-chevron {
+    font-size: 12px;
+    color: var(--text-muted);
+    transition: transform 0.15s;
+}
+.fig-style-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px;
+    border-top: 1px solid var(--border-color);
+}
+.fig-adv-card {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 9px;
+    border-radius: 7px;
+    background: rgba(9, 13, 22, 0.42);
+    border: 1px solid rgba(148, 163, 184, 0.14);
+}
+.fig-adv-card .fig-color-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 10px;
+}
+.fig-adv-card .fig-color-grid label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+}
+.fig-adv-card .fig-color-grid input[type='color'] {
+    width: 24px;
+    height: 20px;
+    padding: 1px;
+    border-radius: 4px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-input);
+    cursor: pointer;
+}
+.fig-adv-card .fig-num-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 10px;
+}
+.fig-adv-card .fig-num-grid label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+}
+.fig-adv-card .fig-num-grid label.wide {
+    grid-column: 1 / -1;
+}
+.fig-adv-card .fig-num-grid input {
+    width: 62px;
+    height: 24px;
+    padding: 0 6px;
+    border-radius: 5px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-input);
+    color: var(--text-primary);
+    font-size: 11.5px;
+    text-align: right;
+}
+.fig-adv-card .fig-num-grid label.wide input {
+    width: 100%;
+    flex: 1;
+    text-align: left;
+}
+.fig-adv-card .fig-sym-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+}
+.fig-adv-card .fig-sym-grid label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 10px;
+    color: var(--text-muted);
+}
+.fig-adv-card .fig-sym-grid input {
+    width: 100%;
+    height: 24px;
+    padding: 0 6px;
+    border-radius: 5px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-input);
+    color: var(--text-primary);
+    font-size: 12px;
+    text-align: center;
+}
+.fig-step-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+.fig-step-btn {
+    padding: 6px 12px;
+    border-radius: 7px;
+    border: 1px solid rgba(59, 130, 246, 0.45);
+    background: rgba(59, 130, 246, 0.14);
+    color: #93c5fd;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+.fig-step-btn:hover {
+    background: rgba(59, 130, 246, 0.25);
+    border-color: rgba(59, 130, 246, 0.8);
+    color: #dbeafe;
+}
+.fig-step-btn-back {
+    border-color: var(--border-color);
+    background: transparent;
+    color: var(--text-secondary);
+}
+.fig-step-btn-back:hover {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(148, 163, 184, 0.45);
+    color: var(--text-primary);
+}
+.fig-dev-extras {
+    margin-top: 6px;
+}
+.fig-stack-inputs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 6px;
+}
+.fig-stack-inputs label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 10.5px;
+    color: var(--text-muted);
+}
+.fig-stack-inputs input {
+    width: 100%;
+    padding: 4px 7px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-input);
+    color: var(--text-primary);
+    font-size: 11.5px;
+}
+.fig-style-card-credit {
+    display: block;
+    font-size: 9.5px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    letter-spacing: 0.01em;
 }
 .fig-inline-label {
     font-size: 11.5px;

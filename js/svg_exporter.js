@@ -157,16 +157,49 @@ export const BUILTIN_FIGURE_STYLES = {
         lines: { outline: 0.9, field: 2.5, wave: 2.0, arc: 1.2, guide: 0.9, axes: 1.2 },
         effects: { extrude: false, angleFill: true, waveLine: false },
         symbols: { ...SYMBOLS }
+    },
+    'Schicht-Schema': {
+        credit: 'nach K. Lasinger',
+        widthMm: 80,
+        fontFamily: "'Helvetica Neue', Helvetica, Arial, sans-serif",
+        fontSizePt: 9.5,
+        vectorStyle: 'bold',
+        sampleThickness: 0.18,
+        arrowHeadPt: 6.4,
+        whiteEdges: true,
+        colors: {
+            sample: '#e8eff4',
+            substrate: '#19313d',
+            antenna: '#e8b32d',
+            field: '#3c3a7e',
+            wave: '#265985',
+            angle: '#1c2a35',
+            axes: '#18242e',
+            moment: '#7c3aed',
+            text: '#18242e',
+            background: 'none'
+        },
+        lines: { outline: 0.7, field: 1.55, wave: 1.35, arc: 0.85, guide: 0.55, axes: 0.95 },
+        effects: { extrude: false, angleFill: false, waveLine: false },
+        symbols: { ...SYMBOLS, field: 'μ₀H', wave: 'k_SAW' }
     }
 };
 
 export const DEFAULT_FIGURE_OPTIONS = {
     view: 'oblique', // 'oblique' (front edge level, depth sheared) | 'corner' | 'top'
     angleRef: 'wave', // in-plane field angle measured from k ('wave') or from the 0° edge ('edge')
-    angleLabels: 'value', // 'value' | 'symbol' | 'both'
+    angleLabels: 'symbol', // 'value' | 'symbol' | 'both'
+    sampleStack: false, // legacy flag (kept for backwards compatibility)
+    sampleLayers: [], // optional array of { label, color, thickness } from top to bottom; empty = single slab
+    topLayerLabel: 'ZnO (920 nm)',
+    subLayerLabel: 'α-Fe₂O₃ (bulk)',
     showAntenna: true,
+    deviceTypeOverride: 'auto', // 'auto' (from setup) | 'IDT' | 'CPW'
     devices: 'pair', // 'pair' | 'single' | 'IDT-CPW' | 'CPW-IDT' (emitter first)
+    commonGround: false, // connect front busbars of both devices + GND symbol
+    showPorts: false, // P1 / P2 port pins and labels
     showWave: true,
+    fieldPlacement: 'sample', // 'sample' (on slab) | 'axes' (field + angle inset inside coordinate triad)
     showAxes: true,
     axesPos: 'auto', // 'auto' | 'corner' | 'tl' | 'tc' | 'tr' | 'ml' | 'mr' | 'bl' | 'bc' | 'br' | 'custom'
     axesX: null, // custom triad origin x in SVG pt (when axesPos === 'custom')
@@ -510,7 +543,25 @@ export function generateFigureSVG(state, options = {}, styleIn = null) {
     const latex = !!o.latex;
     const cam = makeCamera(o.view);
     const isTop = o.view === 'top';
-    const thick = isTop ? 0 : Math.max(0, Number(st.sampleThickness) || 0);
+    const baseThick = isTop ? 0 : Math.max(0, Number(st.sampleThickness) || 0);
+    // Normalize multilayer stack: explicit sampleLayers array (top-to-bottom), or legacy sampleStack boolean
+    const rawLayers = Array.isArray(o.sampleLayers) && o.sampleLayers.length > 0
+        ? o.sampleLayers
+        : o.sampleStack
+          ? [
+                { label: o.topLayerLabel || 'ZnO (920 nm)', color: C.sample, thickness: Math.max(baseThick, 0.24) },
+                { label: o.subLayerLabel || 'α-Fe₂O₃ (bulk)', color: C.substrate || '#19313d', thickness: Math.max(baseThick, 0.24) * 1.85 }
+            ]
+          : [];
+    const stackLayers = !isTop
+        ? rawLayers.map((l) => ({
+              label: String(l?.label || ''),
+              color: l?.color || C.sample,
+              thickness: Math.max(0.08, Number(l?.thickness) || 0.24)
+          }))
+        : [];
+    const isStack = stackLayers.length > 0;
+    const thick = isStack ? stackLayers.reduce((s, l) => s + l.thickness, 0) : baseThick;
     const serif = isSerif(st.fontFamily);
     const EM = serif ? EM_SERIF : EM_SANS;
 
@@ -860,34 +911,119 @@ export function generateFigureSVG(state, options = {}, styleIn = null) {
         return cands;
     };
 
-    // ---- sample slab: crisp pure-flat planes with light-aware ink outlines
+    // ---- sample slab: crisp pure-flat planes (single slab or two-layer heterostructure stack)
     const top = corners(0);
     const lightSample = hexLum(C.sample) > 0.88;
-    const sampleStroke = lightSample ? C.axes : shade(C.sample, -0.48);
-    if (thick > 0) {
-        const bot = corners(-thick);
-        const sides = [
-            { n: [0, -1, 0], q: [top[0], top[1], bot[1], bot[0]] },
-            { n: [1, 0, 0], q: [top[1], top[2], bot[2], bot[1]] },
-            { n: [0, 1, 0], q: [top[2], top[3], bot[3], bot[2]] },
-            { n: [-1, 0, 0], q: [top[3], top[0], bot[0], bot[3]] }
-        ];
-        sides
-            .filter((f) => dot(f.n, cam.toViewer) > 1e-6)
-            .forEach((f) => {
-                addLine(f.q.map(toSvg), W_EDGE, true);
-                const lit = dot(f.n, LIGHT_DIR) > 0;
-                const fill = shade(C.sample, lightSample ? (lit ? -0.07 : -0.15) : lit ? -0.16 : -0.28);
-                layers.sample.push(`<path d="${pathOf(f.q, true)}" fill="${fill}" stroke="${sampleStroke}" stroke-width="${n2(L.outline)}" stroke-linejoin="round"/>`);
+    const useWhiteEdges = !!st.whiteEdges || isStack;
+    const sampleStroke = useWhiteEdges ? '#ffffff' : lightSample ? C.axes : shade(C.sample, -0.48);
+    const edgeSw = useWhiteEdges ? Math.max(0.75, L.outline) : L.outline;
+    const formatLayerLabel = (raw, x, y, fill, subFill, fontSize, angle) => {
+        const str = String(raw || '').trim();
+        if (!str) return '';
+        const parenIdx = str.indexOf('(');
+        const mainPart = parenIdx > 0 ? str.slice(0, parenIdx).trimEnd() : str;
+        const restPart = parenIdx > 0 ? ' ' + str.slice(parenIdx) : '';
+        const tr = Math.abs(angle) > 0.2 ? ` transform="rotate(${n2(angle)},${n2(x)},${n2(y)})"` : '';
+        return (
+            `<text x="${n2(x)}" y="${n2(y)}" fill="${fill}" font-size="${n2(fontSize)}" dominant-baseline="central"${tr}>` +
+            `<tspan font-weight="700">${esc(mainPart)}</tspan>` +
+            (restPart ? `<tspan fill="${subFill}" font-weight="400">${esc(restPart)}</tspan>` : '') +
+            `</text>`
+        );
+    };
+    if (isStack) {
+        // Compute z-levels for each layer from top (0) down to -thick, then draw bottom-to-top
+        const zLevels = [0];
+        stackLayers.forEach((l) => zLevels.push(zLevels[zLevels.length - 1] - l.thickness));
+        const drawLayerSides = (upper, lower, baseCol, isLight) => {
+            const sides = [
+                { n: [0, -1, 0], q: [upper[0], upper[1], lower[1], lower[0]] },
+                { n: [1, 0, 0], q: [upper[1], upper[2], lower[2], lower[1]] },
+                { n: [0, 1, 0], q: [upper[2], upper[3], lower[3], lower[2]] },
+                { n: [-1, 0, 0], q: [upper[3], upper[0], lower[0], lower[3]] }
+            ];
+            sides
+                .filter((f) => dot(f.n, cam.toViewer) > 1e-6)
+                .forEach((f) => {
+                    addLine(f.q.map(toSvg), W_EDGE, true);
+                    const lit = dot(f.n, LIGHT_DIR) > 0;
+                    const fill = isLight
+                        ? shade(baseCol, lit ? -0.17 : -0.3)
+                        : lit
+                          ? baseCol
+                          : shade(baseCol, -0.4);
+                    layers.sample.push(`<path d="${pathOf(f.q, true)}" fill="${fill}" stroke="${sampleStroke}" stroke-width="${n2(edgeSw)}" stroke-linejoin="round"/>`);
+                });
+        };
+        for (let idx = stackLayers.length - 1; idx >= 0; idx--) {
+            const l = stackLayers[idx];
+            const upper = corners(zLevels[idx]);
+            const lower = corners(zLevels[idx + 1]);
+            drawLayerSides(upper, lower, l.color, hexLum(l.color) > 0.65);
+        }
+        const topFill = stackLayers[0].color;
+        addLine(top.map(toSvg), W_EDGE, true);
+        layers.sample.push(`<path d="${pathOf(top, true)}" fill="${topFill}" stroke="${sampleStroke}" stroke-width="${n2(edgeSw)}" stroke-linejoin="round"/>`);
+
+        // Front-face layer labels for every layer that has a label
+        if (dot([0, -1, 0], cam.toViewer) > 1e-6) {
+            const p0 = toSvg(top[0]);
+            const p1 = toSvg(top[1]);
+            const frontAng = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) / DEG;
+            stackLayers.forEach((l, idx) => {
+                if (!l.label.trim()) return;
+                const zMid = (zLevels[idx] + zLevels[idx + 1]) / 2;
+                const pos = toSvg([-HX + 0.14, -HY, zMid]);
+                const isLight = hexLum(l.color) > 0.65;
+                const frontCol = isLight ? shade(l.color, -0.17) : l.color;
+                const isDarkFront = hexLum(frontCol) < 0.45;
+                const labelFs = Math.min(fs * 0.92, Math.max(fs * 0.62, l.thickness * scale * 0.48));
+                layers.sample.push(
+                    formatLayerLabel(
+                        l.label,
+                        pos[0],
+                        pos[1],
+                        isDarkFront ? '#ffffff' : '#18242e',
+                        isDarkFront ? '#cbd5e1' : '#475569',
+                        labelFs,
+                        frontAng
+                    )
+                );
             });
+        }
+    } else {
+        if (thick > 0) {
+            const bot = corners(-thick);
+            const sides = [
+                { n: [0, -1, 0], q: [top[0], top[1], bot[1], bot[0]] },
+                { n: [1, 0, 0], q: [top[1], top[2], bot[2], bot[1]] },
+                { n: [0, 1, 0], q: [top[2], top[3], bot[3], bot[2]] },
+                { n: [-1, 0, 0], q: [top[3], top[0], bot[0], bot[3]] }
+            ];
+            sides
+                .filter((f) => dot(f.n, cam.toViewer) > 1e-6)
+                .forEach((f) => {
+                    addLine(f.q.map(toSvg), W_EDGE, true);
+                    const lit = dot(f.n, LIGHT_DIR) > 0;
+                    const fill = shade(C.sample, lightSample ? (lit ? -0.07 : -0.15) : lit ? -0.16 : -0.28);
+                    layers.sample.push(`<path d="${pathOf(f.q, true)}" fill="${fill}" stroke="${sampleStroke}" stroke-width="${n2(edgeSw)}" stroke-linejoin="round"/>`);
+                });
+        }
+        addLine(top.map(toSvg), W_EDGE, true);
+        layers.sample.push(`<path d="${pathOf(top, true)}" fill="${C.sample}" stroke="${sampleStroke}" stroke-width="${n2(edgeSw)}" stroke-linejoin="round"/>`);
     }
-    addLine(top.map(toSvg), W_EDGE, true);
-    layers.sample.push(`<path d="${pathOf(top, true)}" fill="${C.sample}" stroke="${sampleStroke}" stroke-width="${n2(L.outline)}" stroke-linejoin="round"/>`);
 
     // ---- emitter at -k and (optionally) receiver at +k, shaped as in the 3D view. A turned pair
     // that would not fit moves closer together (keeping room for k) and shrinks only as needed.
     const wave = (kk, tt) => add(mul(kHat, kk), mul(tHat, tt));
-    const ownType = state.setup.deviceType === 'IDT' ? 'IDT' : 'CPW';
+    const ownType =
+        o.deviceTypeOverride === 'IDT'
+            ? 'IDT'
+            : o.deviceTypeOverride === 'CPW'
+              ? 'CPW'
+              : state.setup.deviceType === 'IDT'
+                ? 'IDT'
+                : 'CPW';
     const devTypes = o.showAntenna ? (DEVICE_SETS[o.devices] || DEVICE_SETS.pair)(ownType) : [];
     const shapes = devTypes.map(microstructure);
     const sideOf = (i) => (i === 0 ? -1 : 1);
@@ -927,6 +1063,30 @@ export function generateFigureSVG(state, options = {}, styleIn = null) {
         devPolys.push(...pts3);
         devTopPolys.push(...lifted);
     });
+    // Optional common ground bus connecting the front busbars of an IDT pair (only applies to IDT-IDT pairs)
+    const canCommonGround = o.commonGround && shapes.length > 1 && devTypes[0] === 'IDT' && devTypes[1] === 'IDT';
+    if (canCommonGround) {
+        const hk0 = halfLength(devTypes[0]) * devScale;
+        const hk1 = halfLength(devTypes[1]) * devScale;
+        const kMin = -devDist + hk0 - 0.015 * devScale;
+        const kMax = devDist - hk1 + 0.015 * devScale;
+        const tOut = -back * 0.28 * devScale;
+        const tIn = -back * 0.21 * devScale;
+        if (kMax > kMin) {
+            const busBase = [
+                wave(kMin, tOut),
+                wave(kMax, tOut),
+                wave(kMax, tIn),
+                wave(kMin, tIn)
+            ];
+            const busTop = hDev > 0 ? busBase.map((p) => [p[0], p[1], hDev]) : busBase;
+            const busScreen = busTop.map(toSvg);
+            ink.push(...busScreen);
+            areas.push([convexHull(busScreen), W_ANTENNA]);
+            devPolys.push(busBase);
+            devTopPolys.push(busTop);
+        }
+    }
     if (devPolys.length) {
         if (hDev > 0) {
             const walls = [];
@@ -964,6 +1124,57 @@ export function generateFigureSVG(state, options = {}, styleIn = null) {
         layers.antenna.push(
             `<path d="${devTopPolys.map((q) => pathOf(q, true)).join('')}" fill="${C.antenna}" stroke="${antStroke}" stroke-width="${antSw}" stroke-linejoin="round"/>`
         );
+
+        // Optional GND symbol attached to the right end of the common ground bus (IDT pairs only)
+        if (canCommonGround) {
+            const gndPin3 = wave(devDist + halfLength(devTypes[1]) * devScale * 0.35, -back * 0.31 * devScale);
+            const gp = toSvg(hDev > 0 ? [gndPin3[0], gndPin3[1], hDev] : gndPin3);
+            const pinR = fs * 0.22;
+            const lineLen = fs * 1.35;
+            const sw = Math.max(0.75, L.axes);
+            const gx = gp[0] + lineLen;
+            const gy = gp[1];
+            const bars = [
+                [gx, gy - fs * 0.65, gx, gy + fs * 0.65],
+                [gx + fs * 0.28, gy - fs * 0.42, gx + fs * 0.28, gy + fs * 0.42],
+                [gx + fs * 0.56, gy - fs * 0.2, gx + fs * 0.56, gy + fs * 0.2]
+            ];
+            layers.antenna.push(
+                `<line x1="${n2(gp[0] + pinR)}" y1="${n2(gy)}" x2="${n2(gx)}" y2="${n2(gy)}" stroke="${C.axes}" stroke-width="${n2(sw)}"/>`,
+                ...bars.map(([x1, y1, x2, y2]) => `<line x1="${n2(x1)}" y1="${n2(y1)}" x2="${n2(x2)}" y2="${n2(y2)}" stroke="${C.axes}" stroke-width="${n2(sw)}"/>`),
+                `<circle cx="${n2(gp[0])}" cy="${n2(gy)}" r="${n2(pinR)}" fill="#ffffff" stroke="${C.axes}" stroke-width="${n2(sw)}"/>`
+            );
+            ink.push([gx + fs * 0.65, gy - fs * 0.7], [gx + fs * 0.65, gy + fs * 0.7]);
+        }
+
+        // Optional electrical ports (P1, P2) on the back busbar of each device
+        if (o.showPorts) {
+            const pinR = fs * 0.22;
+            const stemLen = fs * 2.3;
+            const sw = Math.max(0.75, L.axes);
+            shapes.forEach((_, i) => {
+                const pin3 = wave(sideOf(i) * devDist, back * 0.31 * devScale);
+                const pp = toSvg(hDev > 0 ? [pin3[0], pin3[1], hDev] : pin3);
+                const topY = pp[1] - stemLen;
+                const portName = `P${i + 1}`;
+                layers.antenna.push(
+                    `<line x1="${n2(pp[0])}" y1="${n2(pp[1] - pinR)}" x2="${n2(pp[0])}" y2="${n2(topY)}" stroke="${C.axes}" stroke-width="${n2(sw)}"/>`,
+                    `<circle cx="${n2(pp[0])}" cy="${n2(pp[1])}" r="${n2(pinR)}" fill="#ffffff" stroke="${C.axes}" stroke-width="${n2(sw)}"/>`
+                );
+                const pKey = `port-${i}`;
+                const pOff = Array.isArray(o.labelOffsets?.[pKey]) ? o.labelOffsets[pKey] : [0, 0];
+                const pdx = Number.isFinite(Number(pOff[0])) ? Number(pOff[0]) : 0;
+                const pdy = Number.isFinite(Number(pOff[1])) ? Number(pOff[1]) : 0;
+                const trAttr = pdx || pdy ? ` transform="translate(${n2(pdx)},${n2(pdy)})"` : '';
+                const ly = topY - fs * 0.35;
+                layers.labels.push(
+                    `<g class="fig-drag-label" data-label-key="${pKey}" data-dx="${n2(pdx)}" data-dy="${n2(pdy)}"${trAttr}>` +
+                        `<text x="${n2(pp[0])}" y="${n2(ly)}" text-anchor="middle" fill="${C.text}" font-size="${n2(fs * 1.05)}" font-weight="700">${portName}</text>` +
+                        `</g>`
+                );
+                ink.push([pp[0] - fs * 0.8 + pdx, ly - fs + pdy], [pp[0] + fs * 0.8 + pdx, pp[1]]);
+            });
+        }
     }
 
     // k runs from the emitter to the receiver (or as far without one)
@@ -989,6 +1200,7 @@ export function generateFigureSVG(state, options = {}, styleIn = null) {
     const rDev = R_DEV * rs;
     // A turning field is as long as the antennas allow where it runs near the surface; its turn is an
     // arc on the shaft, outside the angle arcs
+    const fieldInAxes = o.fieldPlacement === 'axes' && o.showAxes;
     let fl = FIELD_LEN;
     if (sweepAngle) {
         let maxK = 0;
@@ -1030,7 +1242,7 @@ export function generateFigureSVG(state, options = {}, styleIn = null) {
     const shadowDir = pDir && down ? mul(pDir, -1) : pDir;
 
     // Reference ray of the field angles; along k the k arrow itself is the ray
-    if (pDir ? angleDeg(refDir, pDir) > TINY_DEG : !isTop) {
+    if (!fieldInAxes && (pDir ? angleDeg(refDir, pDir) > TINY_DEG : !isTop)) {
         const kShaftFree = o.showWave && !alongK && kTo - (kFrom + kTo) / 2 > rPhi + 0.05;
         const r = pDir ? rPhi : rElev;
         if (o.angleRef === 'edge') layers.guides.push(guideLine(foot, add(foot, mul(xEdge, rayLen(r)))));
@@ -1057,7 +1269,7 @@ export function generateFigureSVG(state, options = {}, styleIn = null) {
         }
     }
 
-    if (pDir) {
+    if (!fieldInAxes && pDir) {
         // in-plane angle to k (or to the 0° edge); a tilted field gets its surface projection and vertical drop-line
         if (showElev && !isTop) {
             const projPt = add(foot, mul(shadowDir, fl * Math.cos(elevDeg * DEG)));
@@ -1086,7 +1298,7 @@ export function generateFigureSVG(state, options = {}, styleIn = null) {
     // out of the surface) the wedge would be a line: then the turn goes into the field label.
     let sweepNote = '';
     let sweepNoteW = 0;
-    if (sweepAngle) {
+    if (!fieldInAxes && sweepAngle) {
         const sgn = Math.sign(swSpan);
         const span = Math.abs(swSpan);
         const full = span >= 360 - 1e-6;
@@ -1209,7 +1421,7 @@ export function generateFigureSVG(state, options = {}, styleIn = null) {
     // field strength sweep: the range in the label; through zero also the reversed field, faint
     let rangeNote = '';
     let rangeNoteW = 0;
-    if (fieldRange) {
+    if (!fieldInAxes && fieldRange) {
         const [lo, hi] = fieldRange;
         const fmt = (x) => `${x < 0 ? '−' : ''}${Number(Math.abs(x).toFixed(1))}`;
         const plain = ` = ${fmt(lo)}…${fmt(hi)} mT`;
@@ -1230,30 +1442,32 @@ export function generateFigureSVG(state, options = {}, styleIn = null) {
         ? esc(`$${symbolTex(st.symbols.field, st.vectorStyle)} = ${fieldRange.map((x) => Number(x.toFixed(1))).join('\\ldots ')}\\,\\mathrm{mT}$`)
         : vectorText(st.symbols.field) + rangeNote;
     const fieldLabelW = symbolWidth(st.symbols.field) + rangeNoteW;
-    if (isTop && !pDir) {
-        // Top view cannot show the tilt: the field along the normal becomes ⊙ / ⊗
-        const [cx, cy] = toSvg(foot);
-        const r = fs * 0.62;
-        const q = r * 0.6;
-        const mark = down
-            ? `<path d="M${n2(cx - q)},${n2(cy - q)}L${n2(cx + q)},${n2(cy + q)}M${n2(cx - q)},${n2(cy + q)}L${n2(cx + q)},${n2(cy - q)}" stroke="${C.field}" stroke-width="${n2(L.field * 0.8)}"/>`
-            : `<circle cx="${n2(cx)}" cy="${n2(cy)}" r="${n2(L.field * 1.3)}" fill="${C.field}"/>`;
-        layers.arrows.push(`<circle cx="${n2(cx)}" cy="${n2(cy)}" r="${n2(r)}" fill="${C.sample}" stroke="${C.field}" stroke-width="${n2(L.field * 0.8)}"/>`, mark);
-        addLine(Array.from({ length: 13 }, (_, i) => [cx + r * Math.cos(i * 30 * DEG), cy + r * Math.sin(i * 30 * DEG)]), W_LINE);
-        const w = fieldLabelW + sweepNoteW;
-        const cands = [[0.71, -0.71], [-0.71, -0.71], [0.71, 0.71], [-0.71, 0.71], [1, 0], [-1, 0]].map(([ux, uy], i) => beyond(cx, cy, ux, uy, w, r + fs * 0.15, i * 0.3));
-        wantLabel(4, cands, fieldLabel + sweepNote, C.field, w);
-    } else {
-        layers.arrows.push(arrow(fTail, fHead, C.field, L.field, { dashed: !down && bn < -1e-6 }));
-        if (!down) {
-            const [fx, fy] = toSvg(foot);
-            layers.arrows.push(`<circle cx="${n2(fx)}" cy="${n2(fy)}" r="${n2(Math.max(1.15, L.field * 0.9))}" fill="${C.field}" stroke="${C.sample}" stroke-width="0.6"/>`);
+    if (!fieldInAxes) {
+        if (isTop && !pDir) {
+            // Top view cannot show the tilt: the field along the normal becomes ⊙ / ⊗
+            const [cx, cy] = toSvg(foot);
+            const r = fs * 0.62;
+            const q = r * 0.6;
+            const mark = down
+                ? `<path d="M${n2(cx - q)},${n2(cy - q)}L${n2(cx + q)},${n2(cy + q)}M${n2(cx - q)},${n2(cy + q)}L${n2(cx + q)},${n2(cy - q)}" stroke="${C.field}" stroke-width="${n2(L.field * 0.8)}"/>`
+                : `<circle cx="${n2(cx)}" cy="${n2(cy)}" r="${n2(L.field * 1.3)}" fill="${C.field}"/>`;
+            layers.arrows.push(`<circle cx="${n2(cx)}" cy="${n2(cy)}" r="${n2(r)}" fill="${C.sample}" stroke="${C.field}" stroke-width="${n2(L.field * 0.8)}"/>`, mark);
+            addLine(Array.from({ length: 13 }, (_, i) => [cx + r * Math.cos(i * 30 * DEG), cy + r * Math.sin(i * 30 * DEG)]), W_LINE);
+            const w = fieldLabelW + sweepNoteW;
+            const cands = [[0.71, -0.71], [-0.71, -0.71], [0.71, 0.71], [-0.71, 0.71], [1, 0], [-1, 0]].map(([ux, uy], i) => beyond(cx, cy, ux, uy, w, r + fs * 0.15, i * 0.3));
+            wantLabel(4, cands, fieldLabel + sweepNote, C.field, w);
+        } else {
+            layers.arrows.push(arrow(fTail, fHead, C.field, L.field, { dashed: !down && bn < -1e-6 }));
+            if (!down) {
+                const [fx, fy] = toSvg(foot);
+                layers.arrows.push(`<circle cx="${n2(fx)}" cy="${n2(fy)}" r="${n2(Math.max(1.15, L.field * 0.9))}" fill="${C.field}" stroke="${C.sample}" stroke-width="0.6"/>`);
+            }
+            // top view: the tilt goes into the label
+            const tiltMode = o.angleLabels === 'value' ? 'both' : o.angleLabels;
+            const tilt = isTop && showElev ? `, ${angleText(st.symbols.theta, elevDeg, tiltMode)}` : '';
+            const w = fieldLabelW + (tilt ? textWidth(', ') + angleWidth(st.symbols.theta, elevDeg, tiltMode) : 0) + sweepNoteW;
+            wantLabel(0.5, arrowLabelCands(foot, fOuter, w), fieldLabel + tilt + sweepNote, C.field, w); // the name first: values keep off it
         }
-        // top view: the tilt goes into the label
-        const tiltMode = o.angleLabels === 'value' ? 'both' : o.angleLabels;
-        const tilt = isTop && showElev ? `, ${angleText(st.symbols.theta, elevDeg, tiltMode)}` : '';
-        const w = fieldLabelW + (tilt ? textWidth(', ') + angleWidth(st.symbols.theta, elevDeg, tiltMode) : 0) + sweepNoteW;
-        wantLabel(0.5, arrowLabelCands(foot, fOuter, w), fieldLabel + tilt + sweepNote, C.field, w); // the name first: values keep off it
     }
     // m belongs to the current field, not to a turning one
     if (o.showMoment && !sweepAngle && !state.metrics.isEasyPlaneSingular) {
@@ -1475,6 +1689,33 @@ export function generateFigureSVG(state, options = {}, styleIn = null) {
         const at = ([x, y]) => [ox + x * k, oy + y * k];
         const labelOffsets = o.axesLabelOffsets && typeof o.axesLabelOffsets === 'object' ? o.axesLabelOffsets : null;
         let finalBox = { l: -ring, r: ring, t: -ring, b: ring };
+        const projLocal = (v3) => {
+            const p = cam.proj(v3);
+            return [(p[0] - o0[0]) * axLen, -(p[1] - o0[1]) * axLen];
+        };
+
+        // Optional reference plane + dotted negative axes when field & angle live inside the coordinate triad
+        if (fieldInAxes) {
+            const planePts = [
+                projLocal([-0.6, -0.6, 0]),
+                projLocal([0.95, -0.6, 0]),
+                projLocal([0.95, 0.95, 0]),
+                projLocal([-0.6, 0.95, 0])
+            ];
+            planePts.forEach(([px, py]) => {
+                finalBox = unionBox(finalBox, { l: px, r: px, t: py, b: py });
+            });
+            const pPath = `M${planePts.map((p) => p.map(n2).join(',')).join('L')}Z`;
+            g.push(`<path d="${pPath}" fill="${C.sample}" fill-opacity="0.72" stroke="none"/>`);
+            const negX = projLocal([-0.6, 0, 0]);
+            const negY = projLocal([0, -0.6, 0]);
+            const dotSw = n2(sw * 0.65);
+            g.push(
+                `<line x1="0" y1="0" x2="${n2(negX[0])}" y2="${n2(negX[1])}" stroke="${C.axes}" stroke-opacity="0.38" stroke-width="${dotSw}" stroke-dasharray="${n2(sw * 1.4)},${n2(sw * 2)}"/>`,
+                `<line x1="0" y1="0" x2="${n2(negY[0])}" y2="${n2(negY[1])}" stroke="${C.axes}" stroke-opacity="0.38" stroke-width="${dotSw}" stroke-dasharray="${n2(sw * 1.4)},${n2(sw * 2)}"/>`
+            );
+        }
+
         axes.forEach((a, i) => {
             if (a.toward) {
                 g.push(`<circle cx="0" cy="0" r="${n2(ring)}" fill="none" stroke="${C.axes}" stroke-width="${n2(sw)}"/>`);
@@ -1498,6 +1739,82 @@ export function generateFigureSVG(state, options = {}, styleIn = null) {
             const trAttr = dx || dy ? ` transform="translate(${n2(dx)},${n2(dy)})"` : '';
             g.push(`<g class="triad-label" data-axis-idx="${i}" data-dx="${n2(dx)}" data-dy="${n2(dy)}"${trAttr}>${lblSvg}</g>`);
         });
+        // Optional field vector + angle arc inside the coordinate triad (Lasinger-style inset)
+        if (fieldInAxes) {
+            const bTip = projLocal(mul(bHat, 1.15));
+            const bd = Math.hypot(bTip[0], bTip[1]);
+            if (bd > 1) {
+                const bux = bTip[0] / bd;
+                const buy = bTip[1] / bd;
+                const fSw = L.field / k;
+                const fHl = fs * 0.66;
+                g.push(
+                    `<path d="M0,0L${n2(bTip[0] - bux * fHl * 0.68)},${n2(bTip[1] - buy * fHl * 0.68)}" stroke="${C.field}" stroke-width="${n2(fSw)}" fill="none"/>`,
+                    headPath(bTip, bux, buy, fHl, C.field)
+                );
+                // Pick a collision-free spot for the field label around its tip (avoids overlapping axis labels like [112̅0] at phi=0°)
+                const axBoxes = axes.map((_, idx) => opts[idx][pick[idx]].box);
+                const fCands = [
+                    [bux, buy, 0.35, 0],
+                    [0, -1, 0.8, 0.4],
+                    [0, 1, 0.85, 0.5],
+                    [0.7, 0.7, 0.85, 0.6],
+                    [-0.7, -0.7, 0.8, 0.7],
+                    [0.7, -0.7, 0.8, 0.7],
+                    [-0.5, 0.85, 0.85, 0.8]
+                ].map(([cxu, cyu, g, pen]) => beyond(bTip[0], bTip[1], cxu, cyu, fieldLabelW, fs * g, pen));
+                let bestF = labelBox(fCands[0], fieldLabelW);
+                let bestFCost = Infinity;
+                fCands.forEach((fc) => {
+                    const fb = labelBox(fc, fieldLabelW);
+                    const fe = grow(fb, fs * 0.14);
+                    let cost = fc.pen;
+                    axBoxes.forEach((ab) => boxesTouch(fe, ab) && (cost += 100));
+                    axSegs.forEach(([p, q]) => segHitsBox(p, q, fe) && (cost += 20));
+                    if (cost < bestFCost) {
+                        bestFCost = cost;
+                        bestF = fb;
+                    }
+                });
+                const flx = bestF.x;
+                const fly = bestF.y;
+                const fOff = Array.isArray(labelOffsets?.field) ? labelOffsets.field : [0, 0];
+                const fdx = Number.isFinite(Number(fOff[0])) ? Number(fOff[0]) : 0;
+                const fdy = Number.isFinite(Number(fOff[1])) ? Number(fOff[1]) : 0;
+                const fTr = fdx || fdy ? ` transform="translate(${n2(fdx)},${n2(fdy)})"` : '';
+                g.push(
+                    `<g class="triad-label" data-axis-idx="field" data-dx="${n2(fdx)}" data-dy="${n2(fdy)}"${fTr}>` +
+                        `<text x="${n2(flx)}" y="${n2(fly)}" text-anchor="${bestF.anchor}" fill="${C.field}" font-size="${n2(fs * 1.08)}">${fieldLabel}</text>` +
+                        `</g>`
+                );
+                finalBox = unionBox(finalBox, { l: bestF.l + fdx, r: bestF.r + fdx, t: bestF.t + fdy, b: bestF.b + fdy });
+            }
+
+            // Angle arc inside triad (in-plane phi or out-of-plane theta)
+            const insetArc = (vA, vB, sym, key) => {
+                const A = arc(vA, vB, 0.55);
+                if (A.ang <= TINY_DEG) return;
+                const pts = A.pts.map(projLocal);
+                if (pts.length < 2) return;
+                const dPath = `M${pts.map((p) => p.map(n2).join(',')).join('L')}`;
+                const aSw = (L.arc * 0.95) / k;
+                g.push(`<path d="${dPath}" stroke="${C.angle}" stroke-width="${n2(aSw)}" fill="none"/>`);
+                const mid = projLocal(mul(A.mid, 0.82));
+                const aOff = Array.isArray(labelOffsets?.[key]) ? labelOffsets[key] : [0, 0];
+                const adx = Number.isFinite(Number(aOff[0])) ? Number(aOff[0]) : 0;
+                const ady = Number.isFinite(Number(aOff[1])) ? Number(aOff[1]) : 0;
+                const aTr = adx || ady ? ` transform="translate(${n2(adx)},${n2(ady)})"` : '';
+                g.push(
+                    `<g class="triad-label" data-axis-idx="${key}" data-dx="${n2(adx)}" data-dy="${n2(ady)}"${aTr}>` +
+                        `<text x="${n2(mid[0])}" y="${n2(mid[1] + fs * 0.32)}" text-anchor="middle" fill="${C.angle}" font-size="${n2(fs * 1.02)}">${angleText(sym, A.ang)}</text>` +
+                        `</g>`
+                );
+                finalBox = unionBox(finalBox, { l: mid[0] - fs + adx, r: mid[0] + fs + adx, t: mid[1] - fs * 0.7 + ady, b: mid[1] + fs * 0.5 + ady });
+            };
+            if (pDir && angleDeg(refDir, pDir) > TINY_DEG) insetArc(refDir, pDir, st.symbols.phi, 'inset-phi');
+            if (showElev) insetArc(pDir || refDir, bHat, st.symbols.theta, 'inset-theta');
+        }
+
         if (axes.some((a) => !a.toward)) g.push(`<circle cx="0" cy="0" r="${n2(sw * (isCorner ? 1.2 : 1.05))}" fill="${C.axes}"/>`);
         layers.axes.push(`<g data-triad-x="${n2(ox)}" data-triad-y="${n2(oy)}" transform="translate(${n2(ox)},${n2(oy)}) scale(${n2(k)})">${g.join('')}</g>`);
         triadBox = { l: ox + finalBox.l * k, r: ox + finalBox.r * k, t: oy + finalBox.t * k, b: oy + finalBox.b * k };
